@@ -5,9 +5,13 @@ import { SEVERITY_META } from '@/lib/severity';
 import { SeverityBadge } from '@/components/ui/badge';
 import { EmptyState, Skeleton } from '@/components/ui/misc';
 import { timeAgo } from '@/lib/format';
+import { ngosForAlert } from '@/lib/ngos';
+import { useAppState } from '@/state/AppState';
+import { NgoSupport } from '@/components/dashboard/NgoSupport';
 import { cn } from '@/lib/utils';
 
 export function AlertList({ alerts, loading, limit = 6, dense }) {
+  const { state } = useAppState();
   if (loading) {
     return (
       <div className="space-y-3 px-4 pb-4">
@@ -23,6 +27,8 @@ export function AlertList({ alerts, loading, limit = 6, dense }) {
     <ul className="divide-y divide-line">
       {alerts.slice(0, limit).map((a) => {
         const Icon = CATEGORY_META[a.category].icon;
+        const request = state.requests.find((item) => item.id === a.hazardId);
+        const support = ngosForAlert(a, state.requests, state.ngos, 3);
         return (
           <li key={a.id}>
             <Link to={`/alerts?focus=${a.id}`} className={cn('flex gap-3 px-4 hover:bg-elevated/50', dense ? 'py-2.5' : 'py-3')}>
@@ -40,6 +46,7 @@ export function AlertList({ alerts, loading, limit = 6, dense }) {
                 </span>
               </span>
             </Link>
+            <NgoSupport ngos={support} service={request?.category} compact className="mx-4 mb-3" />
           </li>
         );
       })}

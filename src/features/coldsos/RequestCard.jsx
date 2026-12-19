@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { updateAssistanceRequest } from '@/services/api';
 import { useAppState } from '@/state/AppState';
 import { timeAgo } from '@/lib/format';
+import { nearestNgos } from '@/lib/ngos';
+import { NgoSupport } from '@/components/dashboard/NgoSupport';
 import { cn } from '@/lib/utils';
 
 const NEXT = {
@@ -39,11 +41,12 @@ function StatusSteps({ status }) {
 }
 
 export function RequestCard({ request }) {
-  const { dispatch, toast } = useAppState();
+  const { state, dispatch, toast } = useAppState();
   const [busy, setBusy] = useState(false);
   const urgency = URGENCY.find((u) => u.id === request.urgency);
   const category = ASSISTANCE_CATEGORIES.find((c) => c.id === request.category);
   const next = NEXT[request.status];
+  const support = nearestNgos(state.ngos, { lat: request.lat, lng: request.lng }, { service: request.category, limit: 3 });
 
   const advance = async () => {
     setBusy(true);
@@ -75,6 +78,7 @@ export function RequestCard({ request }) {
         {request.status === 'resolved' ? <SeverityBadge severity="normal" label="Resolved" /> : <SeverityBadge severity={urgency.severity} label={urgency.label} />}
       </div>
       <p className="mt-2 text-sm text-fg-2">{request.description}</p>
+      <NgoSupport ngos={support} service={request.category} compact className="mt-3" />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <StatusSteps status={request.status} />

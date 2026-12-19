@@ -7,6 +7,7 @@
 - Added precise place search using Open-Meteo geocoding.
 - Added a five-place location watchlist with live conditions and alerts inside each boundary.
 - Added a structured OpenStreetMap NGO/support database with nearest-service matching for emergency alerts.
+- Added a shared alert-to-request-to-NGO resolver used across compact alert lists, the full Alerts page, and ColdSOS request cards.
 - Added local backend endpoints for `/weather`, `/places`, `/ngos`, and `/health`.
 - Added AWS SAM routes for weather and place search.
 - Connected live values across Overview, FogSOS, AirGuard, AgriFog, ColdSOS, Alerts, and Settings.
@@ -21,4 +22,5 @@
 - Browser route checks passed for Overview, FogSOS, AgriFog, AirGuard, ColdSOS, Alerts, and Settings.
 - Live weather/AQI endpoint returned 336 hourly weather points and 336 hourly AQI points.
 - Place search, watchlist add flow, NGO lookup, and alert-boundary matching passed.
+- Emergency alert NGO support passed on Overview, Alerts, and ColdSOS.
 - Git diff whitespace check passed.

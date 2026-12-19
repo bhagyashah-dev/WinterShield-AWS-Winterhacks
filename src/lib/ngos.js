@@ -17,3 +17,10 @@ export function nearestNgos(ngos, location, { service, limit = 3 } = {}) {
     .sort((a, b) => a.distance - b.distance);
   return matches.slice(0, limit);
 }
+
+export function ngosForAlert(alert, requests, ngos, limit = 3) {
+  if (alert?.category !== 'emergency') return [];
+  const request = requests.find((item) => item.id === alert.hazardId);
+  if (!request) return [];
+  return nearestNgos(ngos, { lat: request.lat, lng: request.lng }, { service: request.category, limit });
+}

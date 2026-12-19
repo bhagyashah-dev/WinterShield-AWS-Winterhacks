@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BellOff, Building2, CheckCheck, MapPin, Search } from 'lucide-react';
+import { BellOff, CheckCheck, MapPin, Search } from 'lucide-react';
 import { useAppState } from '@/state/AppState';
 import { inRegion } from '@/data/regions';
-import { ASSISTANCE_CATEGORIES } from '@/data/coldsos';
 import { CATEGORY_META } from '@/lib/categories';
 import { SEVERITY_META, severityRank } from '@/lib/severity';
 import { formatDateTime, timeAgo } from '@/lib/format';
-import { nearestNgos } from '@/lib/ngos';
+import { ngosForAlert } from '@/lib/ngos';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input, Segmented, Select } from '@/components/ui/form';
 import { SeverityBadge, VerificationBadge } from '@/components/ui/badge';
 import { EmptyState, Skeleton } from '@/components/ui/misc';
 import { PageHeader } from '@/components/dashboard/PageHeader';
+import { NgoSupport } from '@/components/dashboard/NgoSupport';
 import { cn } from '@/lib/utils';
 
 const FILTERS = [
@@ -106,10 +106,8 @@ export default function Alerts() {
             {list.map((a) => {
               const cat = CATEGORY_META[a.category];
               const Icon = cat.icon;
-              const request = a.category === 'emergency' ? state.requests.find((item) => item.id === a.hazardId) : null;
-              const support = request
-                ? nearestNgos(state.ngos, { lat: request.lat, lng: request.lng }, { service: request.category, limit: 3 })
-                : [];
+              const request = state.requests.find((item) => item.id === a.hazardId);
+              const support = ngosForAlert(a, state.requests, state.ngos, 3);
               return (
                 <li
                   key={a.id}
@@ -136,22 +134,7 @@ export default function Alerts() {
                       <span>{cat.label}</span>
                       <Link to={cat.path} className="font-medium text-primary hover:underline">Open {cat.module}</Link>
                     </div>
-                    {support.length > 0 && (
-                      <div className="mt-3 rounded-md border border-line bg-elevated/40 p-3">
-                        <div className="flex items-center gap-2 text-xs font-medium text-fg">
-                          <Building2 className="size-4 text-teal" />
-                          Nearby support for {ASSISTANCE_CATEGORIES.find((item) => item.id === request.category)?.label ?? request.category}
-                        </div>
-                        <ul className="mt-2 grid gap-2 sm:grid-cols-3">
-                          {support.map((ngo) => (
-                            <li key={ngo.id} className="min-w-0 rounded-md border border-line bg-card px-3 py-2">
-                              <p className="truncate text-xs font-medium text-fg">{ngo.name}</p>
-                              <p className="mt-1 text-2xs text-fg-3">{ngo.distance.toFixed(1)} km away{ngo.area ? ` · ${ngo.area}` : ''}</p>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                    <NgoSupport ngos={support} service={request?.category} className="mt-3" />
                   </div>
                 </li>
               );
