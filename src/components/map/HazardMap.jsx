@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, CircleMarker, Rectangle, useMap } from 'react-leaflet';
 import { WifiOff } from 'lucide-react';
 import { hazardIcon } from './markers';
 import { HazardPopup } from './HazardPopup';
@@ -48,6 +48,42 @@ function AutoResize() {
   return null;
 }
 
+function LiveArea({ area }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!area?.bounds) return;
+    const { south, west, north, east } = area.bounds;
+    map.fitBounds([[south, west], [north, east]], { padding: [24, 24], maxZoom: 12 });
+  }, [map, area?.bounds]);
+
+  if (!area?.bounds) return null;
+  const { south, west, north, east } = area.bounds;
+  return (
+    <>
+      <Rectangle
+        bounds={[[south, west], [north, east]]}
+        pathOptions={{ color: '#38BDF8', weight: 2, fillColor: '#38BDF8', fillOpacity: 0.06 }}
+      />
+      {(area.locations ?? []).map((location, index) => (
+        <CircleMarker
+          key={`${location.latitude}-${location.longitude}-${index}`}
+          center={[location.latitude, location.longitude]}
+          radius={6}
+          pathOptions={{ color: '#38BDF8', weight: 2, fillColor: '#0F172A', fillOpacity: 0.9 }}
+        >
+          <Popup>
+            <div className="min-w-40 text-xs">
+              <strong>Live weather grid</strong>
+              <p>{location.current?.temp ?? '—'} °C · {location.current?.humidity ?? '—'}% humidity</p>
+              <p>{location.current?.visibility ?? '—'} m visibility · AQI {location.air?.aqi ?? '—'}</p>
+            </div>
+          </Popup>
+        </CircleMarker>
+      ))}
+    </>
+  );
+}
+
 function FocusItem({ item, markers }) {
   const map = useMap();
   useEffect(() => {
@@ -63,7 +99,7 @@ function FocusItem({ item, markers }) {
  * Shared hazard map used by every module.
  * `layers` limits which categories can be shown; `defaultLayer` picks the initial filter.
  */
-export function HazardMap({ layers = CATEGORY_ORDER, defaultLayer = 'all', className, focusId, title = 'Hazard map', items: itemsProp, legendOpen = false }) {
+export function HazardMap({ layers = CATEGORY_ORDER, defaultLayer = 'all', className, focusId, title = 'Hazard map', items: itemsProp, legendOpen = false, liveArea }) {
   const { state, mapItems } = useAppState();
   const region = getRegion(state.region);
   const [layer, setLayer] = useState(defaultLayer);
@@ -75,8 +111,13 @@ export function HazardMap({ layers = CATEGORY_ORDER, defaultLayer = 'all', class
   const markers = useRef({});
 
   const visibleRegion = useMemo(
-    () => (itemsProp ?? mapItems).filter((i) => layers.includes(i.category) && inRegion(i, state.region)),
-    [itemsProp, mapItems, layers, state.region],
+    () => (itemsProp ?? mapItems).filter((i) => {
+      if (!layers.includes(i.category) || !inRegion(i, state.region)) return false;
+      if (!liveArea?.bounds) return true;
+      const { south, west, north, east } = liveArea.bounds;
+      return i.lat >= south && i.lat <= north && i.lng >= west && i.lng <= east;
+    }),
+    [itemsProp, mapItems, layers, state.region, liveArea?.bounds],
   );
   const shown = useMemo(
     () =>
@@ -133,6 +174,7 @@ export function HazardMap({ layers = CATEGORY_ORDER, defaultLayer = 'all', class
             eventHandlers={{ tileerror: onTileError, tileload: () => (loaded.current = true) }}
           />
           <ViewSync center={region.center} zoom={region.zoom} />
+          <LiveArea area={liveArea} />
           <AutoResize />
           <FocusItem item={focusItem} markers={markers} />
           {shown.map((item) => (
@@ -164,11 +206,6 @@ export function HazardMap({ layers = CATEGORY_ORDER, defaultLayer = 'all', class
           <div className="absolute inset-x-3 top-3 z-[500] flex items-center gap-2 rounded-md border border-warning/30 bg-sidebar/95 px-3 py-2 text-xs text-fg-2">
             <WifiOff className="size-4 shrink-0 text-warning" />
             Map tiles could not load. Markers are still shown at their positions. Check your connection and reload.
-          </div>
-        )}
-        {shown.length === 0 && (
-          <div className="pointer-events-none absolute inset-0 z-[400] grid place-items-center">
-            <p className="rounded-md bg-sidebar/90 px-3 py-2 text-xs text-fg-2">No markers for this layer in {region.name}.</p>
           </div>
         )}
       </div>

@@ -19,6 +19,7 @@ import { ReportList } from '@/components/dashboard/ReportList';
 import { TrendChart } from '@/components/dashboard/TrendChart';
 import { LocationsTable } from '@/components/dashboard/LocationsTable';
 import { SourceNote } from '@/components/dashboard/SourceNote';
+import { LocationWatchlist } from '@/components/dashboard/LocationWatchlist';
 import { HazardMap } from '@/components/map/HazardMap';
 
 const ACTIVE = (i) => i.severity === 'critical' || i.severity === 'warning';
@@ -69,7 +70,35 @@ export default function Overview() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <Card className="mt-4">
+        <CardHeader title="Current conditions" description={snap.data ? 'Live readings for your selected area' : 'Loading readings'} />
+        <div className="grid grid-cols-2 gap-3 px-4 pb-4 sm:grid-cols-4">
+          {snap.loading || !c ? (
+            Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[94px]" />)
+          ) : (
+            <>
+              <MetricTile icon={Thermometer} label="Temperature" value={c.temp} unit="°C" delta={c.delta.temp} deltaUnit="°" status={`Dew point ${c.dewPoint} °C`} />
+              <MetricTile icon={Droplets} label="Humidity" value={c.humidity} unit="%" delta={c.delta.humidity} deltaUnit="%" status={c.humidity >= 90 ? 'Near saturation' : 'Humid'} />
+              <MetricTile icon={Wind} label="AQI" value={c.aqi} delta={c.delta.aqi} status={band.label} statusClass={SEVERITY_META[band.severity].text} />
+              <MetricTile icon={Eye} label="Visibility" value={vis.value} unit={vis.unit} delta={c.delta.visibility} deltaUnit=" m" status={fogClass(c.visibility).label} statusClass={SEVERITY_META[fogClass(c.visibility).severity].text} />
+            </>
+          )}
+        </div>
+        <div className="px-4 pb-3">{snap.data && <SourceNote source={snap.data.source} at={snap.data.observedAt} />}</div>
+      </Card>
+
+      <Card className="mt-4 h-[520px]" ref={mapRef}>
+        <HazardMap focusId={focusId} liveArea={snap.data?.liveArea} legendOpen />
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeader title="Environmental trends" description="Last 24 hours, hourly. Hover to compare the same hour across measures." />
+        <div className="px-4 pb-4">
+          {snap.loading || !snap.data ? <Skeleton className="h-[270px]" /> : <TrendChart data={snap.data.hourly} />}
+        </div>
+      </Card>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           to="/fogsos" loading={loading} icon={CloudFog} label="Active fog alerts"
           value={fogActive.length}
@@ -102,45 +131,13 @@ export default function Overview() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <Card className="h-[460px] lg:col-span-8 lg:h-[600px]" ref={mapRef}>
-          <HazardMap focusId={focusId} legendOpen />
-        </Card>
-
-        <div className="flex flex-col gap-4 lg:col-span-4 lg:h-[600px]">
-          <Card>
-            <CardHeader title="Current conditions" description={snap.data ? undefined : 'Loading readings'} />
-            <div className="grid grid-cols-2 gap-2 px-4">
-              {snap.loading || !c ? (
-                Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[86px]" />)
-              ) : (
-                <>
-                  <MetricTile icon={Thermometer} label="Temperature" value={c.temp} unit="°C" delta={c.delta.temp} deltaUnit="°" status={`Dew point ${c.dewPoint} °C`} />
-                  <MetricTile icon={Droplets} label="Humidity" value={c.humidity} unit="%" delta={c.delta.humidity} deltaUnit="%" status={c.humidity >= 90 ? 'Near saturation' : 'Humid'} />
-                  <MetricTile icon={Wind} label="AQI" value={c.aqi} delta={c.delta.aqi} status={band.label} statusClass={SEVERITY_META[band.severity].text} />
-                  <MetricTile icon={Eye} label="Visibility" value={vis.value} unit={vis.unit} delta={c.delta.visibility} deltaUnit=" m" status={fogClass(c.visibility).label} statusClass={SEVERITY_META[fogClass(c.visibility).severity].text} />
-                </>
-              )}
-            </div>
-            <div className="px-4 py-3">{snap.data && <SourceNote source={snap.data.source} at={snap.data.observedAt} />}</div>
-          </Card>
-
-          <Card className="flex min-h-0 flex-1 flex-col">
-            <CardHeader
-              title="Recent alerts"
-              action={<Link to="/alerts" className="text-xs font-medium text-primary hover:underline">View all</Link>}
-            />
-            <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">
-              <AlertList alerts={alerts} loading={loading} limit={8} dense />
-            </div>
-          </Card>
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-7">
-          <CardHeader title="Environmental trends" description="Last 24 hours, hourly. Hover to compare the same hour across measures." />
-          <div className="px-4 pb-4">
-            {snap.loading || !snap.data ? <Skeleton className="h-[270px]" /> : <TrendChart data={snap.data.hourly} />}
+          <CardHeader
+            title="Recent alerts"
+            action={<Link to="/alerts" className="text-xs font-medium text-primary hover:underline">View all</Link>}
+          />
+          <div className="border-t border-line">
+            <AlertList alerts={alerts} loading={loading} limit={8} dense />
           </div>
         </Card>
         <Card className="lg:col-span-5">
@@ -154,6 +151,8 @@ export default function Overview() {
           </div>
         </Card>
       </div>
+
+      <LocationWatchlist />
 
       <Card className="mt-4">
         <CardHeader title="Affected locations" description="Highest severity first. Select a row to show it on the map." />

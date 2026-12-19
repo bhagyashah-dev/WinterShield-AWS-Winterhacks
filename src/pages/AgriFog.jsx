@@ -26,7 +26,11 @@ export default function AgriFog() {
   const { state } = useAppState();
   const [crop, setCrop] = useState('wheat');
   const snap = useRegionSnapshot();
-  const weather = useAsync(() => fetchAgriWeather(state.region), [state.region]);
+  const weather = useAsync(
+    () => fetchAgriWeather(state.region, state.location?.bounds),
+    [state.region, state.location?.bounds],
+    60 * 60 * 1000,
+  );
 
   const c = snap.data?.current;
   const days = weather.data;
@@ -75,7 +79,7 @@ export default function AgriFog() {
           </>
         )}
       </div>
-      {snap.data && <div className="mt-2"><SourceNote source="Demo agro-met stations" at={snap.data.observedAt} /></div>}
+      {snap.data && <div className="mt-2"><SourceNote source={snap.data.source} at={snap.data.observedAt} /></div>}
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-7">
@@ -159,7 +163,7 @@ export default function AgriFog() {
           </div>
         </Card>
         <Card className="h-[320px] lg:col-span-4 lg:h-auto lg:min-h-[300px]">
-          <HazardMap title="Crop risk map" layers={['agri']} defaultLayer="agri" />
+          <HazardMap title="Crop risk map" layers={['agri']} defaultLayer="agri" liveArea={snap.data?.liveArea} />
         </Card>
       </div>
     </>

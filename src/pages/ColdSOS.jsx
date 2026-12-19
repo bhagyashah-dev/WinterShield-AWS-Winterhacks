@@ -51,7 +51,8 @@ export default function ColdSOS() {
   const ngos = state.ngos
     .filter((n) => inRegion(n, state.region))
     .map((n) => ({ ...n, distance: distanceKm(region.center, [n.lat, n.lng]) }))
-    .sort((a, b) => a.distance - b.distance);
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, 12);
 
   const catLabel = (id) => ASSISTANCE_CATEGORIES.find((c) => c.id === id)?.label;
 
@@ -136,7 +137,7 @@ export default function ColdSOS() {
           </Card>
         </div>
       </div>
-      <p className="mt-3 text-2xs text-fg-3">Organisations and requests shown are fictional demonstration data.</p>
+      <p className="mt-3 text-2xs text-fg-3">Support locations are sourced from OpenStreetMap. Assistance requests remain demonstration data.</p>
 
       <RequestAssistanceDialog open={open} onOpenChange={setOpen} />
     </>

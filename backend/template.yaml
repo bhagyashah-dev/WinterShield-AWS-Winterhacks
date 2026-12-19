@@ -75,6 +75,24 @@ Resources:
       TopicName: !Sub ${AWS::StackName}-alerts
 
   # ---------- Functions ----------
+  WeatherFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers/weather.handler
+      Events:
+        Get:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /weather, Method: GET }
+
+  PlacesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers/places.handler
+      Events:
+        Get:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /places, Method: GET }
+
   BootstrapFunction:
     Type: AWS::Serverless::Function
     Properties:

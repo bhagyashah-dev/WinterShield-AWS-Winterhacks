@@ -80,20 +80,6 @@ export function Sidebar({ collapsed, onToggle }) {
           {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
           {!collapsed && 'Collapse'}
         </button>
-        <NavLink
-          to="/settings"
-          className={cn('flex items-center gap-2.5 rounded-md p-1.5 hover:bg-elevated', collapsed && 'justify-center')}
-        >
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-selected text-xs font-medium text-primary">
-            {state.settings.name.split(' ').map((n) => n[0]).join('')}
-          </span>
-          {!collapsed && (
-            <span className="min-w-0 leading-tight">
-              <span className="block truncate text-sm">{state.settings.name}</span>
-              <span className="block truncate text-2xs text-fg-3">{state.settings.role}</span>
-            </span>
-          )}
-        </NavLink>
       </div>
     </aside>
   );

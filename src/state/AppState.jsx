@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from 'react';
 import { fetchBootstrap } from '@/services/api';
-import { DEFAULT_REGION_ID } from '@/data/regions';
+import { DEFAULT_REGION_ID, getRegion } from '@/data/regions';
 import { VERIFY_THRESHOLD } from '@/data/reports';
+import { buildBounds } from '@/lib/location';
 
 const AppStateContext = createContext(null);
 
@@ -11,6 +12,8 @@ const INTENSITY_SEVERITY = { dense: 'critical', thick: 'warning', moderate: 'adv
 const initial = {
   loading: true,
   region: DEFAULT_REGION_ID,
+  location: null,
+  locationStatus: 'requesting',
   hazards: [],
   alerts: [],
   reports: [],
@@ -19,8 +22,6 @@ const initial = {
   volunteers: {},
   toasts: [],
   settings: {
-    name: 'Ananya Rao',
-    role: 'Regional coordinator',
     defaultRegion: DEFAULT_REGION_ID,
     radius: '25',
     channels: { push: true, sms: false, email: true },
@@ -37,6 +38,8 @@ function reducer(state, action) {
       return { ...state, ...action.data, loading: false };
     case 'region':
       return { ...state, region: action.region };
+    case 'location':
+      return { ...state, location: action.location, locationStatus: action.locationStatus };
     case 'alertRead':
       return { ...state, alerts: state.alerts.map((a) => (a.id === action.id ? { ...a, read: true } : a)) };
     case 'alertsAllRead':
@@ -90,6 +93,36 @@ export function AppStateProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const fallbackLocation = (status) => {
+      const [latitude, longitude] = getRegion(DEFAULT_REGION_ID).center;
+      dispatch({
+        type: 'location',
+        location: { latitude, longitude, bounds: buildBounds(latitude, longitude), source: 'fallback' },
+        locationStatus: status,
+      });
+    };
+
+    if (!navigator.geolocation) {
+      fallbackLocation('unsupported');
+    } else {
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          dispatch({
+            type: 'location',
+            location: {
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+              bounds: buildBounds(coords.latitude, coords.longitude),
+              source: 'browser',
+            },
+            locationStatus: 'ready',
+          });
+        },
+        () => fallbackLocation('denied'),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 },
+      );
+    }
+
     fetchBootstrap()
       .then((data) => dispatch({ type: 'loaded', data }))
       .catch((err) => {

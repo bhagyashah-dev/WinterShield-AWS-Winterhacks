@@ -13,7 +13,8 @@ export function Header() {
   const { state } = useAppState();
   const [query, setQuery] = useState('');
   const unread = state.alerts.filter((a) => !a.read).length;
-  const initials = state.settings.name.split(' ').map((n) => n[0]).join('');
+  const liveWeather = state.location?.source === 'browser' && state.locationStatus === 'ready';
+  const dataLabel = DATA_MODE === 'api' ? 'API connected' : liveWeather ? 'Live weather' : 'Demo data';
 
   const onSearch = (e) => {
     e.preventDefault();
@@ -46,12 +47,14 @@ export function Header() {
           className="hidden h-9 items-center gap-2 rounded-md border border-line px-3 text-xs text-fg-2 xl:inline-flex"
           title={
             DATA_MODE === 'api'
-              ? 'Reports, alerts and requests come from the WinterShield API. Weather and AQI series are still simulated.'
-              : 'All screens use demonstration data. No live sensors are connected.'
+              ? 'Reports, alerts and requests come from the WinterShield API. Weather and AQI use Open-Meteo/CAMS.'
+              : liveWeather
+                ? 'Weather and AQI are live model data. Alerts, requests and hazards use demonstration data.'
+                : 'All screens use demonstration data. No live sensors are connected.'
           }
         >
-          <span className={`size-1.5 rounded-full ${DATA_MODE === 'api' ? 'bg-success' : 'bg-warning'}`} />
-          {DATA_MODE === 'api' ? 'API connected' : 'Demo data'}
+          <span className={`size-1.5 rounded-full ${DATA_MODE === 'api' || liveWeather ? 'bg-success' : 'bg-warning'}`} />
+          {dataLabel}
         </span>
 
         <Link
@@ -67,13 +70,6 @@ export function Header() {
           )}
         </Link>
 
-        <Link
-          to="/settings"
-          className="grid size-8 place-items-center rounded-full bg-selected text-xs font-medium text-primary"
-          aria-label="Profile and settings"
-        >
-          {initials}
-        </Link>
       </div>
     </header>
   );

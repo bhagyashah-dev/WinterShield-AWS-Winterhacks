@@ -40,6 +40,7 @@ export default function FogSOS() {
   const warnings = state.alerts.filter((a) => a.category === 'fog' && inRegion(a, state.region));
   const lowest = roads.reduce((min, r) => Math.min(min, r.primary.value), Infinity);
   const avg = roads.length ? Math.round(roads.reduce((s, r) => s + r.primary.value, 0) / roads.length) : 0;
+  const liveVisibility = snap.data?.current?.visibility;
   const counts = countBySeverity(roads);
 
   const focus = (id) => {
@@ -57,7 +58,7 @@ export default function FogSOS() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard loading={state.loading} icon={Eye} label="Lowest visibility" value={roads.length ? lowest : '—'} unit="m" severity={roads.length ? fogClass(lowest).severity : 'normal'} badgeLabel={roads.length ? fogClass(lowest).label : 'Clear'} description={roads[0] ? `${roads[0].location}. Advised speed ${fogClass(lowest).speed}.` : 'No fog on monitored roads.'} />
+        <KpiCard loading={state.loading || snap.loading} icon={Eye} label="Area visibility" value={liveVisibility ?? (roads.length ? lowest : '—')} unit="m" severity={fogClass(liveVisibility ?? (roads.length ? lowest : 2000)).severity} badgeLabel={fogClass(liveVisibility ?? (roads.length ? lowest : 2000)).label} description={liveVisibility != null ? 'Live model visibility for your selected area.' : 'Demo road visibility fallback.'} />
         <KpiCard loading={state.loading} icon={CloudFog} label="Roads under fog warning" value={counts.critical + counts.warning} severity={worstSeverity(roads)} description={`${counts.critical} dense and ${counts.warning} thick fog stretches.`} indicator={<SeverityBar counts={counts} />} />
         <KpiCard loading={state.loading} icon={Gauge} label="Average road visibility" value={avg} unit="m" severity={fogClass(avg || 2000).severity} badgeLabel={fogClass(avg || 2000).label} description={`Across ${roads.length} monitored road sensors.`} />
         <KpiCard loading={state.loading} icon={MessageSquareText} label="Community reports" value={reports.length} severity={reports.some((r) => r.verification !== 'verified') ? 'advisory' : 'normal'} badgeLabel={`${reports.filter((r) => r.verification === 'verified').length} verified`} description="Reports from drivers in the last few hours." />
@@ -65,7 +66,7 @@ export default function FogSOS() {
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="h-[440px] lg:col-span-8 lg:h-[560px]" ref={mapRef}>
-          <HazardMap title="Fog map" layers={['fog']} defaultLayer="fog" focusId={focusId} legendOpen />
+          <HazardMap title="Fog map" layers={['fog']} defaultLayer="fog" focusId={focusId} liveArea={snap.data?.liveArea} legendOpen />
         </Card>
         <div className="flex flex-col gap-4 lg:col-span-4 lg:h-[560px]">
           <Card>

@@ -6,25 +6,19 @@ import { REGIONS } from '@/data/regions';
 import { CATEGORY_META, CATEGORY_ORDER } from '@/lib/categories';
 import { Card, CardHeader, CardBody } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Field, Input, Select, Switch } from '@/components/ui/form';
+import { Field, Select, Switch } from '@/components/ui/form';
 import { PageHeader } from '@/components/dashboard/PageHeader';
 
 export default function Settings() {
   const { state, dispatch, toast } = useAppState();
   const [form, setForm] = useState(state.settings);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const setIn = (group, k, v) => setForm((f) => ({ ...f, [group]: { ...f[group], [k]: v } }));
   const dirty = JSON.stringify(form) !== JSON.stringify(state.settings);
 
   const save = async (e) => {
     e.preventDefault();
-    if (form.name.trim().length < 2) {
-      setError('Enter your name.');
-      return;
-    }
-    setError('');
     setSaving(true);
     const saved = await saveSettings(form);
     dispatch({ type: 'settings', settings: saved });
@@ -35,23 +29,9 @@ export default function Settings() {
 
   return (
     <form onSubmit={save} className="mx-auto max-w-3xl">
-      <PageHeader title="Settings" description="Your profile, locations and how you get alerted." showRegion={false} />
+      <PageHeader title="Settings" description="Locations, notifications and display preferences." showRegion={false} />
 
       <div className="space-y-4">
-        <Card>
-          <CardHeader title="Profile" />
-          <CardBody className="grid gap-4 sm:grid-cols-2">
-            <Field label="Full name" htmlFor="set-name" error={error}>
-              <Input id="set-name" value={form.name} onChange={(e) => set('name', e.target.value)} aria-invalid={!!error} />
-            </Field>
-            <Field label="Role" htmlFor="set-role">
-              <Select id="set-role" value={form.role} onChange={(e) => set('role', e.target.value)}>
-                {['Regional coordinator', 'Volunteer', 'Farmer', 'Commuter', 'NGO staff'].map((r) => <option key={r}>{r}</option>)}
-              </Select>
-            </Field>
-          </CardBody>
-        </Card>
-
         <Card>
           <CardHeader title="Location preferences" description="Used as the starting view on every page" />
           <CardBody className="grid gap-4 sm:grid-cols-2">
@@ -96,7 +76,7 @@ export default function Settings() {
         </Card>
 
         <Card>
-          <CardHeader title="Account" />
+          <CardHeader title="Display preferences" />
           <CardBody className="grid gap-4 sm:grid-cols-2">
             <Field label="Language" htmlFor="set-lang">
               <Select id="set-lang" value={form.language} onChange={(e) => set('language', e.target.value)}>
@@ -111,7 +91,6 @@ export default function Settings() {
                 <option value="imperial">Imperial (°F, ft, mph)</option>
               </Select>
             </Field>
-            <p className="text-xs text-fg-3 sm:col-span-2">Sign-in and account management will be available when the AWS backend is connected.</p>
           </CardBody>
         </Card>
       </div>

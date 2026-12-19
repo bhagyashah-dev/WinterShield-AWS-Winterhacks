@@ -36,7 +36,11 @@ function PmReading({ label, value, limit }) {
 export default function AirGuard() {
   const { state } = useAppState();
   const snap = useRegionSnapshot();
-  const history = useAsync(() => fetchAqiHistory(state.region), [state.region]);
+  const history = useAsync(
+    () => fetchAqiHistory(state.region, state.location?.bounds),
+    [state.region, state.location?.bounds],
+    60 * 60 * 1000,
+  );
   const c = snap.data?.current;
   const band = c ? aqiBand(c.aqi) : null;
   const guide = band ? HEALTH_GUIDANCE[band.id] : null;
@@ -66,13 +70,13 @@ export default function AirGuard() {
         </Card>
 
         <Card className="h-[420px] lg:col-span-7 lg:h-auto">
-          <HazardMap title="Pollution hotspots" layers={['air']} defaultLayer="air" />
+          <HazardMap title="Pollution hotspots" layers={['air']} defaultLayer="air" liveArea={snap.data?.liveArea} />
         </Card>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-8">
-          <CardHeader title="AQI history, last 30 days" description="Daily average. Bar colour follows the AQI band; dashed line marks 300 (very poor)." />
+          <CardHeader title="AQI history" description="Daily average from the live model window. Bar colour follows the AQI band; dashed line marks 300 (very poor)." />
           <div className="h-64 px-2 pb-4">
             {history.loading || !history.data ? (
               <Skeleton className="mx-2 h-full" />
