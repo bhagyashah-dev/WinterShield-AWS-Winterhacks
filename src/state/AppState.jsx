@@ -83,15 +83,20 @@ function reducer(state, action) {
 export function AppStateProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initial);
 
-  useEffect(() => {
-    fetchBootstrap().then((data) => dispatch({ type: 'loaded', data }));
-  }, []);
-
   const toast = useCallback((title, description, tone = 'success') => {
     const id = Math.random().toString(36).slice(2);
     dispatch({ type: 'toast', toast: { id, title, description, tone } });
     setTimeout(() => dispatch({ type: 'toastDone', id }), 3800);
   }, []);
+
+  useEffect(() => {
+    fetchBootstrap()
+      .then((data) => dispatch({ type: 'loaded', data }))
+      .catch((err) => {
+        dispatch({ type: 'loaded', data: {} });
+        toast('Could not load data', `${err.message}. Check that the API is deployed and VITE_API_URL is correct.`, 'error');
+      });
+  }, [toast]);
 
   /** Everything that can appear on the map, in one shape. */
   const mapItems = useMemo(() => {

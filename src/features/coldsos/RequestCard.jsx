@@ -48,10 +48,15 @@ export function RequestCard({ request }) {
   const advance = async () => {
     setBusy(true);
     const assignee = request.assignee ?? 'You (volunteer)';
-    await updateAssistanceRequest(request.id, next.status, assignee);
-    dispatch({ type: 'requestStatus', id: request.id, status: next.status, assignee });
-    toast(next.toast, `${category.label} for ${request.people} at ${request.location}.`);
-    setBusy(false);
+    try {
+      await updateAssistanceRequest(request.id, next.status, assignee);
+      dispatch({ type: 'requestStatus', id: request.id, status: next.status, assignee });
+      toast(next.toast, `${category.label} for ${request.people} at ${request.location}.`);
+    } catch (err) {
+      toast('Status not updated', `${err.message}. Try again.`, 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

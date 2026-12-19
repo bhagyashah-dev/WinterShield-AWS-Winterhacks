@@ -32,24 +32,29 @@ export function RequestAssistanceDialog({ open, onOpenChange }) {
     if (!validate()) return;
     setSaving(true);
     const place = getPlace(form.placeId);
-    const request = await createAssistanceRequest({
-      name: form.name.trim(),
-      category: form.category,
-      people: Number(form.people),
-      urgency: form.urgency,
-      description: form.description.trim() || 'No details given.',
-      placeId: place.id,
-      location: place.name,
-      area: place.area,
-      region: place.region,
-      lat: place.lat + 0.003,
-      lng: place.lng - 0.003,
-    });
-    dispatch({ type: 'requestAdd', request });
-    toast('Request sent', 'Nearby volunteers can now see and accept it.');
-    setSaving(false);
-    setForm(EMPTY);
-    onOpenChange(false);
+    try {
+      const request = await createAssistanceRequest({
+        name: form.name.trim(),
+        category: form.category,
+        people: Number(form.people),
+        urgency: form.urgency,
+        description: form.description.trim() || 'No details given.',
+        placeId: place.id,
+        location: place.name,
+        area: place.area,
+        region: place.region,
+        lat: place.lat + 0.003,
+        lng: place.lng - 0.003,
+      });
+      dispatch({ type: 'requestAdd', request });
+      toast('Request sent', 'Nearby volunteers can now see and accept it.');
+      setForm(EMPTY);
+      onOpenChange(false);
+    } catch (err) {
+      toast('Request not sent', `${err.message}. Check your connection and try again.`, 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (

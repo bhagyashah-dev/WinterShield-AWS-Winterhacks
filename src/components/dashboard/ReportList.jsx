@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, Skeleton } from '@/components/ui/misc';
 import { VERIFY_THRESHOLD } from '@/data/reports';
 import { useAppState } from '@/state/AppState';
+import { confirmCommunityReport } from '@/services/api';
 import { timeAgo } from '@/lib/format';
 
 export function ReportList({ reports, loading, limit = 5, allowConfirm }) {
@@ -44,9 +45,14 @@ export function ReportList({ reports, loading, limit = 5, allowConfirm }) {
                   size="sm"
                   variant="ghost"
                   className="ml-auto h-6 px-2 text-2xs"
-                  onClick={() => {
-                    dispatch({ type: 'reportConfirm', id: r.id });
-                    toast('Report confirmed', `${Math.min(r.confirmations + 1, VERIFY_THRESHOLD)} of ${VERIFY_THRESHOLD} confirmations to verify.`, 'info');
+                  onClick={async () => {
+                    try {
+                      await confirmCommunityReport(r.id);
+                      dispatch({ type: 'reportConfirm', id: r.id });
+                      toast('Report confirmed', `${Math.min(r.confirmations + 1, VERIFY_THRESHOLD)} of ${VERIFY_THRESHOLD} confirmations to verify.`, 'info');
+                    } catch (err) {
+                      toast('Confirmation not saved', `${err.message}. Try again.`, 'error');
+                    }
                   }}
                 >
                   <ThumbsUp className="!size-3" /> Confirm ({r.confirmations}/{VERIFY_THRESHOLD})

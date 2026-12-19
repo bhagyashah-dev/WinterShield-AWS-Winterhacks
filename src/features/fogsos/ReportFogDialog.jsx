@@ -32,23 +32,28 @@ export function ReportFogDialog({ open, onOpenChange }) {
     if (!validate()) return;
     setSaving(true);
     const place = getPlace(form.placeId);
-    const report = await submitCommunityReport({
-      category: 'fog',
-      placeId: place.id,
-      location: place.name,
-      area: place.area,
-      region: place.region,
-      lat: place.lat + 0.004,
-      lng: place.lng + 0.004,
-      intensity: form.intensity,
-      visibility: Number(form.visibility),
-      description: form.description.trim(),
-    });
-    dispatch({ type: 'reportAdd', report });
-    toast('Fog report submitted', 'It shows as unverified until 3 people confirm it.');
-    setSaving(false);
-    setForm(EMPTY);
-    onOpenChange(false);
+    try {
+      const report = await submitCommunityReport({
+        category: 'fog',
+        placeId: place.id,
+        location: place.name,
+        area: place.area,
+        region: place.region,
+        lat: place.lat + 0.004,
+        lng: place.lng + 0.004,
+        intensity: form.intensity,
+        visibility: Math.round(Number(form.visibility)),
+        description: form.description.trim(),
+      });
+      dispatch({ type: 'reportAdd', report });
+      toast('Fog report submitted', 'It shows as unverified until 3 people confirm it.');
+      setForm(EMPTY);
+      onOpenChange(false);
+    } catch (err) {
+      toast('Report not submitted', `${err.message}. Check your connection and try again.`, 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (

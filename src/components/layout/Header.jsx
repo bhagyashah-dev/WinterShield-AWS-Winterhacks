@@ -5,6 +5,7 @@ import { PAGE_TITLES } from './nav';
 import { LogoMark } from './Logo';
 import { RegionSelect } from './RegionSelect';
 import { useAppState } from '@/state/AppState';
+import { DATA_MODE } from '@/services/api';
 
 export function Header() {
   const { pathname } = useLocation();
@@ -43,10 +44,14 @@ export function Header() {
 
         <span
           className="hidden h-9 items-center gap-2 rounded-md border border-line px-3 text-xs text-fg-2 xl:inline-flex"
-          title="All screens use demonstration data. No live sensors are connected."
+          title={
+            DATA_MODE === 'api'
+              ? 'Reports, alerts and requests come from the WinterShield API. Weather and AQI series are still simulated.'
+              : 'All screens use demonstration data. No live sensors are connected.'
+          }
         >
-          <span className="size-1.5 rounded-full bg-warning" />
-          Demo data
+          <span className={`size-1.5 rounded-full ${DATA_MODE === 'api' ? 'bg-success' : 'bg-warning'}`} />
+          {DATA_MODE === 'api' ? 'API connected' : 'Demo data'}
         </span>
 
         <Link
