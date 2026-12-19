@@ -4,6 +4,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import Overview from '@/pages/Overview';
 import FogSOS from '@/pages/FogSOS';
 import AgriFog from '@/pages/AgriFog';
+import AirGuard from '@/pages/AirGuard';
 import NotFound from '@/pages/NotFound';
 
 export default function App() {
@@ -14,6 +15,7 @@ export default function App() {
           <Route index element={<Overview />} />
           <Route path="fogsos" element={<FogSOS />} />
           <Route path="agrifog" element={<AgriFog />} />
+          <Route path="airguard" element={<AirGuard />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
