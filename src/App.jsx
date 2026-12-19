@@ -3,6 +3,7 @@ import { AppStateProvider } from '@/state/AppState';
 import { AppShell } from '@/components/layout/AppShell';
 import Overview from '@/pages/Overview';
 import FogSOS from '@/pages/FogSOS';
+import AgriFog from '@/pages/AgriFog';
 import NotFound from '@/pages/NotFound';
 
 export default function App() {
@@ -12,6 +13,7 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route index element={<Overview />} />
           <Route path="fogsos" element={<FogSOS />} />
+          <Route path="agrifog" element={<AgriFog />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
