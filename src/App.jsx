@@ -5,6 +5,7 @@ import Overview from '@/pages/Overview';
 import FogSOS from '@/pages/FogSOS';
 import AgriFog from '@/pages/AgriFog';
 import AirGuard from '@/pages/AirGuard';
+import ColdSOS from '@/pages/ColdSOS';
 import NotFound from '@/pages/NotFound';
 
 export default function App() {
@@ -16,6 +17,7 @@ export default function App() {
           <Route path="fogsos" element={<FogSOS />} />
           <Route path="agrifog" element={<AgriFog />} />
           <Route path="airguard" element={<AirGuard />} />
+          <Route path="coldsos" element={<ColdSOS />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

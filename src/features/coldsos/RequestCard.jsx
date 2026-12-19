@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { Users, MapPin, Loader2, Check } from 'lucide-react';
+import { ASSISTANCE_CATEGORIES, REQUEST_STATUS, URGENCY } from '@/data/coldsos';
+import { SeverityBadge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { updateAssistanceRequest } from '@/services/api';
+import { useAppState } from '@/state/AppState';
+import { timeAgo } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+const NEXT = {
+  open: { status: 'accepted', label: 'Accept request', variant: 'primary', toast: 'Request accepted' },
+  accepted: { status: 'in_progress', label: 'Mark in progress', variant: 'secondary', toast: 'Marked in progress' },
+  in_progress: { status: 'resolved', label: 'Mark resolved', variant: 'success', toast: 'Marked resolved' },
+};
+
+function StatusSteps({ status }) {
+  const idx = REQUEST_STATUS.findIndex((s) => s.id === status);
+  return (
+    <ol className="flex items-center gap-1" aria-label={`Status: ${REQUEST_STATUS[idx].label}`}>
+      {REQUEST_STATUS.map((s, i) => (
+        <li key={s.id} className="flex items-center gap-1">
+          <span
+            className={cn(
+              'grid size-4 place-items-center rounded-full text-[9px]',
+              i < idx && 'bg-success/20 text-success',
+              i === idx && (status === 'resolved' ? 'bg-success text-canvas' : 'bg-primary text-canvas'),
+              i > idx && 'bg-elevated text-fg-3',
+            )}
+          >
+            {i < idx || status === 'resolved' ? <Check className="size-2.5" strokeWidth={3} /> : i + 1}
+          </span>
+          <span className={cn('text-2xs', i === idx ? 'text-fg' : 'text-fg-3', i !== idx && 'hidden sm:inline')}>{s.label}</span>
+          {i < REQUEST_STATUS.length - 1 && <span className="mx-0.5 h-px w-3 bg-line" />}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function RequestCard({ request }) {
+  const { dispatch, toast } = useAppState();
+  const [busy, setBusy] = useState(false);
+  const urgency = URGENCY.find((u) => u.id === request.urgency);
+  const category = ASSISTANCE_CATEGORIES.find((c) => c.id === request.category);
+  const next = NEXT[request.status];
+
+  const advance = async () => {
+    setBusy(true);
+    const assignee = request.assignee ?? 'You (volunteer)';
+    await updateAssistanceRequest(request.id, next.status, assignee);
+    dispatch({ type: 'requestStatus', id: request.id, status: next.status, assignee });
+    toast(next.toast, `${category.label} for ${request.people} at ${request.location}.`);
+    setBusy(false);
+  };
+
+  return (
+    <li className={cn('px-4 py-3.5', request.status === 'resolved' && 'opacity-70')}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">
+            {category.label} for {request.people} {request.people === 1 ? 'person' : 'people'}
+          </p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-fg-3">
+            <span className="flex items-center gap-1"><MapPin className="size-3" />{request.location}, {request.area}</span>
+            <span className="flex items-center gap-1"><Users className="size-3" />{request.name}</span>
+            <span>{timeAgo(request.createdAt)}</span>
+          </p>
+        </div>
+        {request.status === 'resolved' ? <SeverityBadge severity="normal" label="Resolved" /> : <SeverityBadge severity={urgency.severity} label={urgency.label} />}
+      </div>
+      <p className="mt-2 text-sm text-fg-2">{request.description}</p>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <StatusSteps status={request.status} />
+          {request.assignee && <p className="text-2xs text-fg-3">Handled by {request.assignee}</p>}
+        </div>
+        {next && (
+          <Button size="sm" variant={next.variant} onClick={advance} disabled={busy}>
+            {busy && <Loader2 className="animate-spin" />} {next.label}
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
