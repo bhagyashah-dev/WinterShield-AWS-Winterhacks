@@ -1,5 +1,5 @@
 import { getRegion } from './regions';
-import { LOADED_AT } from './time';
+import { LOADED_AT } from './time.js';
 import { clamp, round } from '@/lib/utils';
 import { dewPoint } from '@/lib/weather';
 

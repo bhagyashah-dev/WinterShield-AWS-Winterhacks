@@ -1,4 +1,4 @@
-import { ago } from './time';
+import { ago } from './time.js';
 
 /** Alerts as published by the planned SNS topic per region and category. */
 export const ALERTS = [

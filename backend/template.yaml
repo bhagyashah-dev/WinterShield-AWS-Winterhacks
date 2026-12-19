@@ -1,0 +1,146 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  WinterShield API. API Gateway (HTTP API) + Lambda + DynamoDB + SNS.
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+    Description: Frontend origin allowed by CORS, for example your Amplify URL. Use * while developing.
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 10
+    CodeUri: src/
+    Environment:
+      Variables:
+        HAZARDS_TABLE: !Ref HazardsTable
+        ALERTS_TABLE: !Ref AlertsTable
+        REPORTS_TABLE: !Ref ReportsTable
+        REQUESTS_TABLE: !Ref RequestsTable
+        NGOS_TABLE: !Ref NgosTable
+        VOLUNTEERS_TABLE: !Ref VolunteersTable
+        ALERTS_TOPIC_ARN: !Ref AlertsTopic
+
+Resources:
+  # ---------- API ----------
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowMethods: [GET, POST, PATCH, OPTIONS]
+        AllowHeaders: [content-type]
+
+  # ---------- Tables (on-demand billing) ----------
+  HazardsTable:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      TableName: !Sub ${AWS::StackName}-hazards
+      PrimaryKey: { Name: id, Type: String }
+  AlertsTable:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      TableName: !Sub ${AWS::StackName}-alerts
+      PrimaryKey: { Name: id, Type: String }
+  ReportsTable:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      TableName: !Sub ${AWS::StackName}-reports
+      PrimaryKey: { Name: id, Type: String }
+  RequestsTable:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      TableName: !Sub ${AWS::StackName}-requests
+      PrimaryKey: { Name: id, Type: String }
+  NgosTable:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      TableName: !Sub ${AWS::StackName}-ngos
+      PrimaryKey: { Name: id, Type: String }
+  VolunteersTable:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      TableName: !Sub ${AWS::StackName}-volunteers
+      PrimaryKey: { Name: region, Type: String }
+
+  # ---------- Notifications ----------
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub ${AWS::StackName}-alerts
+
+  # ---------- Functions ----------
+  BootstrapFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers/bootstrap.handler
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref HazardsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref AlertsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref ReportsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref RequestsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref NgosTable }
+        - DynamoDBReadPolicy: { TableName: !Ref VolunteersTable }
+      Events:
+        Get:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /bootstrap, Method: GET }
+
+  CreateReportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers/createReport.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref ReportsTable }
+      Events:
+        Post:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /reports, Method: POST }
+
+  ConfirmReportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers/confirmReport.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref ReportsTable }
+      Events:
+        Post:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/reports/{id}/confirm', Method: POST }
+
+  CreateRequestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers/createRequest.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref RequestsTable }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertsTopic.TopicName }
+      Events:
+        Post:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /requests, Method: POST }
+
+  UpdateRequestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers/updateRequest.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref RequestsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref VolunteersTable }
+      Events:
+        Patch:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: '/requests/{id}', Method: PATCH }
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the frontend's VITE_API_URL
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
+  AlertsTopicArn:
+    Description: Subscribe phones or email addresses here to receive urgent ColdSOS alerts
+    Value: !Ref AlertsTopic

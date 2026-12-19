@@ -1,0 +1,6 @@
+{
+  "name": "wintershield-functions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lambda handlers. The AWS SDK v3 is included in the Node.js Lambda runtime, so no dependencies are bundled."
+}

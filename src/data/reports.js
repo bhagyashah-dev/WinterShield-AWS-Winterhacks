@@ -1,4 +1,4 @@
-import { ago } from './time';
+import { ago } from './time.js';
 
 /**
  * Community observations. Reports start unverified; three confirmations

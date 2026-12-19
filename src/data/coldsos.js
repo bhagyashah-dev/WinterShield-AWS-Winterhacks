@@ -1,4 +1,4 @@
-import { ago } from './time';
+import { ago } from './time.js';
 
 export const ASSISTANCE_CATEGORIES = [
   { id: 'blankets', label: 'Blankets' },

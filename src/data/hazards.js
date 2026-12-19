@@ -1,4 +1,4 @@
-import { ago } from './time';
+import { ago } from './time.js';
 
 /**
  * Environmental hazard readings (fog, air, agriculture).
