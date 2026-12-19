@@ -14,6 +14,10 @@
 - Removed profile/account UI and account-related fields.
 - Removed the map's empty-marker overlay and cleaned the Overview section order.
 - Updated source labels so live model data and demonstration data are clearly distinguished.
+- Added a branded WinterShield loading screen featuring an animated logo, loading indicator, and project tagline.
+- Created a reusable WinterShield logo asset and integrated it into the application sidebar.
+- Updated the application favicon to maintain consistent WinterShield branding.
+
 
 ## Validation
 
@@ -24,3 +28,5 @@
 - Place search, watchlist add flow, NGO lookup, and alert-boundary matching passed.
 - Emergency alert NGO support passed on Overview, Alerts, and ColdSOS.
 - Git diff whitespace check passed.
+- Frontend production build passed after the branding updates.
+- Loading screen, sidebar logo, and favicon verified in the browser.

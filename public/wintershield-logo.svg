@@ -1,0 +1,18 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="shield" x1="20" y1="12" x2="108" y2="116" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#42C8FF"/>
+      <stop offset="1" stop-color="#1678D8"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 8 109 25V59C109 87 91 107 64 120 37 107 19 87 19 59V25L64 8Z"
+        fill="url(#shield)" fill-opacity=".15" stroke="url(#shield)" stroke-width="5"/>
+  <path d="M64 29V91M37 60H91M45 41L83 79M83 41L45 79"
+        stroke="#E5F7FF" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M64 29L59 36M64 29L69 36M64 91L59 84M64 91L69 84
+           M37 60L44 55M37 60L44 65M91 60L84 55M91 60L84 65
+           M45 41L54 42M45 41L46 50M83 79L74 78M83 79L82 70
+           M83 41L74 42M83 41L82 50M45 79L54 78M45 79L46 70"
+        stroke="#E5F7FF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
