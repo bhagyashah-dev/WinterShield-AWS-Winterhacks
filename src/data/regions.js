@@ -48,3 +48,16 @@ export const REGIONS = [
 export const DEFAULT_REGION_ID = 'all';
 export const getRegion = (id) => REGIONS.find((r) => r.id === id) ?? REGIONS[0];
 export const inRegion = (item, regionId) => regionId === 'all' || item.region === regionId;
+
+/** Rough boxes for the monitored regions, used to file a picked place under one. */
+const REGION_BOXES = [
+  { id: 'delhi', south: 28.3, north: 28.95, west: 76.8, east: 77.7 },
+  { id: 'punjab', south: 29.5, north: 32.3, west: 74, east: 77 },
+  { id: 'up', south: 24.5, north: 30.4, west: 77, east: 84 },
+  { id: 'bihar', south: 24, north: 27.5, west: 83.3, east: 88.5 },
+];
+
+/** Which monitored region a point falls in, or 'other' for the rest of India. */
+export function regionFor(lat, lng) {
+  return REGION_BOXES.find((b) => lat >= b.south && lat <= b.north && lng >= b.west && lng <= b.east)?.id ?? 'other';
+}

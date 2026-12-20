@@ -25,10 +25,14 @@ import { COMMUNITY_REPORTS } from '@/data/reports';
 import { REQUESTS, NGOS, VOLUNTEERS } from '@/data/coldsos';
 import { hourlySeries, dailyAqi, dailyWeather, currentConditions } from '@/data/series';
 import { formatBounds } from '@/lib/location';
+import { indianAqi } from '@/lib/aqi';
+import { fetchOpenMeteoArea } from '../../backend/src/services/openMeteo.mjs';
 import { round } from '@/lib/utils';
 
 const API_URL = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
-const WEATHER_API_URL = (import.meta.env.VITE_WEATHER_API_URL ?? 'http://localhost:3001').replace(/\/$/, '');
+// Optional: a deployed WinterShield weather API. Without it the browser calls
+// Open-Meteo directly (it allows cross-origin requests and needs no key).
+const WEATHER_API_URL = import.meta.env.VITE_WEATHER_API_URL?.replace(/\/$/, '') ?? null;
 export const DATA_MODE = API_URL ? 'api' : 'demo';
 export const DEMO_SOURCE_NOTE = 'Demonstration data. Readings are simulated, not live.';
 
@@ -52,11 +56,13 @@ export async function fetchBootstrap() {
   await wait(450);
   let ngos = NGOS;
   try {
-    const response = await fetch(`${WEATHER_API_URL}/ngos`);
-    const liveNgos = await response.json().catch(() => []);
-    if (response.ok && Array.isArray(liveNgos) && liveNgos.length) ngos = liveNgos;
+    // Shelters, food banks and care homes across India, mapped from OpenStreetMap.
+    const osm = WEATHER_API_URL
+      ? await fetch(`${WEATHER_API_URL}/ngos`).then((r) => (r.ok ? r.json() : []))
+      : (await import('../../backend/src/data/ngos.json')).default;
+    if (Array.isArray(osm) && osm.length) ngos = osm;
   } catch (error) {
-    console.warn('Local NGO database unavailable, using demo NGOs.', error);
+    console.warn('OpenStreetMap support locations unavailable, using demo NGOs.', error);
   }
   return clone({
     hazards: HAZARDS,
@@ -68,11 +74,33 @@ export async function fetchBootstrap() {
   });
 }
 
-export async function fetchLiveWeather(bounds) {
-  const response = await fetch(`${WEATHER_API_URL}/weather?bounds=${encodeURIComponent(formatBounds(bounds))}`);
+/** Today's date in India (the feed uses Asia/Kolkata local times). */
+function todayIST() {
+  return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+const weatherCache = new Map();
+const WEATHER_TTL = 10 * 60 * 1000;
+
+async function loadLiveWeather(key) {
+  if (!WEATHER_API_URL) return fetchOpenMeteoArea(key);
+  const response = await fetch(`${WEATHER_API_URL}/weather?bounds=${encodeURIComponent(key)}`);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error ?? `Weather service failed (${response.status})`);
   return data;
+}
+
+/** Live weather and air quality for an area. Pages share one request per area for ten minutes. */
+export function fetchLiveWeather(bounds) {
+  const key = formatBounds(bounds);
+  const hit = weatherCache.get(key);
+  if (hit && Date.now() - hit.at < WEATHER_TTL) return hit.promise;
+  const promise = loadLiveWeather(key).catch((error) => {
+    weatherCache.delete(key);
+    throw error;
+  });
+  weatherCache.set(key, { at: Date.now(), promise });
+  return promise;
 }
 
 export async function fetchRegionSnapshot(regionId, bounds) {
@@ -87,6 +115,10 @@ export async function fetchRegionSnapshot(regionId, bounds) {
       const previous = series[Math.max(0, index - 3)] ?? series[index];
       const current = live.current ?? {};
       const delta = (value, base) => round((value ?? 0) - (base ?? 0), 1);
+      // Indian National AQI from PM2.5 and PM10 (Open-Meteo's own index is the US scale).
+      const naqi = (air) => (air ? indianAqi(air.pm25, air.pm10) : null);
+      const aqiNow = indianAqi(current.pm25, current.pm10) ?? current.aqi;
+      const airBefore = airByTime.get(previous?.time);
       return {
         regionId,
         source: live.source,
@@ -94,7 +126,7 @@ export async function fetchRegionSnapshot(regionId, bounds) {
         current: {
           temp: current.temp,
           humidity: current.humidity,
-          aqi: current.aqi,
+          aqi: aqiNow,
           visibility: current.visibility,
           wind: current.wind,
           pm25: current.pm25,
@@ -103,17 +135,18 @@ export async function fetchRegionSnapshot(regionId, bounds) {
           delta: {
             temp: delta(current.temp, previous?.temp),
             humidity: delta(current.humidity, previous?.humidity),
-            aqi: 0,
+            aqi: naqi(airBefore) != null ? aqiNow - naqi(airBefore) : 0,
             visibility: delta(current.visibility, previous?.visibility),
           },
         },
-        hourly: series.slice(-24).map((item) => ({
+        // The feed also holds a week of forecast: take the 24 hours up to now.
+        hourly: series.slice(Math.max(0, index - 23), index + 1).map((item) => ({
           time: item.time,
           label: new Date(item.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
           temp: item.temp,
           humidity: item.humidity,
           visibility: item.visibility,
-          aqi: airByTime.get(item.time)?.aqi ?? current.aqi,
+          aqi: naqi(airByTime.get(item.time)) ?? aqiNow,
         })),
         liveArea: { bounds: live.bounds, locations: live.locations ?? [] },
       };
@@ -138,8 +171,10 @@ export async function fetchAqiHistory(regionId, bounds) {
     try {
       const live = await fetchLiveWeather(bounds);
       const days = new Map();
+      const today = todayIST();
       for (const item of live.airHourly ?? []) {
         const date = item.time.slice(0, 10);
+        if (date > today) continue;
         if (!days.has(date)) days.set(date, { date, aqi: [], pm25: [], pm10: [] });
         const day = days.get(date);
         day.aqi.push(item.aqi);
@@ -153,7 +188,8 @@ export async function fetchAqiHistory(regionId, bounds) {
       return [...days.values()].map((day) => ({
         date: `${day.date}T12:00:00`,
         label: new Date(`${day.date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
-        aqi: Math.round(average(day.aqi)),
+        // 24-hour averages, which is how CPCB defines the index.
+        aqi: indianAqi(average(day.pm25), average(day.pm10)) ?? Math.round(average(day.aqi)),
         pm25: Math.round(average(day.pm25)),
         pm10: Math.round(average(day.pm10)),
       }));
@@ -171,8 +207,10 @@ export async function fetchAgriWeather(regionId, bounds) {
     try {
       const live = await fetchLiveWeather(bounds);
       const days = new Map();
+      const today = todayIST();
       for (const item of live.hourly ?? []) {
         const date = item.time.slice(0, 10);
+        if (date > today) continue;
         if (!days.has(date)) days.set(date, { date, temps: [], humidity: [], dewPoint: [], fogHours: 0 });
         const day = days.get(date);
         day.temps.push(item.temp);

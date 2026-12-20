@@ -50,3 +50,23 @@ export const HEALTH_GUIDANCE = {
     outdoor: 'Avoid all outdoor activity. Keep outdoor work to essential tasks only.',
   },
 };
+
+// CPCB breakpoints: [concentration low, high, index low, high], µg/m³.
+const PM25_BREAKPOINTS = [[0, 30, 0, 50], [30, 60, 50, 100], [60, 90, 100, 200], [90, 120, 200, 300], [120, 250, 300, 400], [250, 380, 400, 500]];
+const PM10_BREAKPOINTS = [[0, 50, 0, 50], [50, 100, 50, 100], [100, 250, 100, 200], [250, 350, 200, 300], [350, 430, 300, 400], [430, 510, 400, 500]];
+
+function subIndex(value, table) {
+  if (!Number.isFinite(value)) return null;
+  const row = table.find(([, high]) => value <= high) ?? table[table.length - 1];
+  const [cLow, cHigh, iLow, iHigh] = row;
+  return Math.min(500, Math.round(iLow + ((Math.min(value, cHigh) - cLow) * (iHigh - iLow)) / (cHigh - cLow)));
+}
+
+/**
+ * Indian National AQI from PM2.5 and PM10: the higher of the two sub-indices.
+ * CPCB uses 24-hour averages; for current readings this is an estimate.
+ */
+export function indianAqi(pm25, pm10) {
+  const values = [subIndex(pm25, PM25_BREAKPOINTS), subIndex(pm10, PM10_BREAKPOINTS)].filter((v) => v != null);
+  return values.length ? Math.max(...values) : null;
+}
