@@ -51,9 +51,22 @@ function reducer(state, action) {
         ...state,
         reports: state.reports.map((r) => {
           if (r.id !== action.id) return r;
+          if (r.confirmedBy?.includes(action.userId)) return r;
           const confirmations = r.confirmations + 1;
-          return { ...r, confirmations, verification: confirmations >= VERIFY_THRESHOLD ? 'verified' : r.verification };
+          return {
+            ...r,
+            confirmations,
+            confirmedBy: [...(r.confirmedBy ?? []), action.userId],
+            verification: confirmations >= VERIFY_THRESHOLD ? 'verified' : r.verification,
+          };
         }),
+      };
+    case 'reportVerify':
+      return {
+        ...state,
+        reports: state.reports.map((r) =>
+          r.id === action.id ? { ...r, confirmations: Math.max(r.confirmations, VERIFY_THRESHOLD), verification: 'verified', verifiedBy: action.by } : r,
+        ),
       };
     case 'requestAdd':
       return { ...state, requests: [action.request, ...state.requests] };

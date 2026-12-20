@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Users, MapPin, Loader2, Check } from 'lucide-react';
+import { Users, MapPin, Loader2, Check, Lock } from 'lucide-react';
 import { ASSISTANCE_CATEGORIES, REQUEST_STATUS, URGENCY } from '@/data/coldsos';
 import { SeverityBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { updateAssistanceRequest } from '@/services/api';
 import { useAppState } from '@/state/AppState';
+import { useAuth } from '@/state/Auth';
+import { canAdvanceRequest, canSeeRequester } from '@/lib/permissions';
 import { timeAgo } from '@/lib/format';
 import { nearestNgos } from '@/lib/ngos';
 import { NgoSupport } from '@/components/dashboard/NgoSupport';
@@ -42,7 +44,10 @@ function StatusSteps({ status }) {
 
 export function RequestCard({ request }) {
   const { state, dispatch, toast } = useAppState();
+  const { user } = useAuth();
   const [busy, setBusy] = useState(false);
+  const permission = canAdvanceRequest(user, request);
+  const showName = canSeeRequester(user, request);
   const urgency = URGENCY.find((u) => u.id === request.urgency);
   const category = ASSISTANCE_CATEGORIES.find((c) => c.id === request.category);
   const next = NEXT[request.status];
@@ -50,7 +55,8 @@ export function RequestCard({ request }) {
 
   const advance = async () => {
     setBusy(true);
-    const assignee = request.assignee ?? 'You (volunteer)';
+    // Whoever accepts a request becomes its handler; later steps keep that handler.
+    const assignee = request.assignee ?? user.assigneeLabel;
     try {
       await updateAssistanceRequest(request.id, next.status, assignee);
       dispatch({ type: 'requestStatus', id: request.id, status: next.status, assignee });
@@ -71,7 +77,9 @@ export function RequestCard({ request }) {
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-fg-3">
             <span className="flex items-center gap-1"><MapPin className="size-3" />{request.location}, {request.area}</span>
-            <span className="flex items-center gap-1"><Users className="size-3" />{request.name}</span>
+            <span className="flex items-center gap-1" title={showName ? undefined : 'Only responders see who asked for help'}>
+              <Users className="size-3" />{showName ? request.name : 'Name shared with responders'}
+            </span>
             <span>{timeAgo(request.createdAt)}</span>
           </p>
         </div>
@@ -84,10 +92,15 @@ export function RequestCard({ request }) {
           <StatusSteps status={request.status} />
           {request.assignee && <p className="text-2xs text-fg-3">Handled by {request.assignee}</p>}
         </div>
-        {next && (
+        {next && permission.allowed && (
           <Button size="sm" variant={next.variant} onClick={advance} disabled={busy}>
             {busy && <Loader2 className="animate-spin" />} {next.label}
           </Button>
+        )}
+        {next && !permission.allowed && permission.reason && (
+          <p className="flex items-center gap-1.5 text-2xs text-fg-3">
+            <Lock className="size-3" aria-hidden /> {permission.reason}
+          </p>
         )}
       </div>
     </li>

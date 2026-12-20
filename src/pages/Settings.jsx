@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Check, Loader2, X } from 'lucide-react';
 import { useAppState } from '@/state/AppState';
+import { useAuth } from '@/state/Auth';
+import { ROLES, areaLabel } from '@/lib/permissions';
 import { saveSettings } from '@/services/api';
 import { REGIONS } from '@/data/regions';
 import { CATEGORY_META, CATEGORY_ORDER } from '@/lib/categories';
@@ -11,6 +13,8 @@ import { PageHeader } from '@/components/dashboard/PageHeader';
 
 export default function Settings() {
   const { state, dispatch, toast } = useAppState();
+  const { user } = useAuth();
+  const role = ROLES[user.role];
   const [form, setForm] = useState(state.settings);
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -32,6 +36,39 @@ export default function Settings() {
       <PageHeader title="Settings" description="Locations, notifications and display preferences." showRegion={false} />
 
       <div className="space-y-4">
+        <Card>
+          <CardHeader title="Account" description={role.summary} />
+          <CardBody>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div><dt className="text-xs text-fg-3">Name</dt><dd>{user.name}</dd></div>
+              <div><dt className="text-xs text-fg-3">Email</dt><dd>{user.email}</dd></div>
+              <div><dt className="text-xs text-fg-3">Role</dt><dd>{role.label}</dd></div>
+              <div><dt className="text-xs text-fg-3">Area you cover</dt><dd>{areaLabel(user)}</dd></div>
+              {user.organisation && <div><dt className="text-xs text-fg-3">Organisation</dt><dd>{user.organisation}</dd></div>}
+            </dl>
+            <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+              <div>
+                <p className="text-xs font-medium text-fg-2">You can</p>
+                <ul className="mt-2 space-y-1.5 text-xs text-fg-2">
+                  {role.can.map((item) => (
+                    <li key={item} className="flex gap-1.5"><Check className="mt-0.5 size-3 shrink-0 text-success" aria-hidden />{item}</li>
+                  ))}
+                </ul>
+              </div>
+              {role.cannot.length > 0 && (
+                <div>
+                  <p className="text-xs font-medium text-fg-2">You cannot</p>
+                  <ul className="mt-2 space-y-1.5 text-xs text-fg-3">
+                    {role.cannot.map((item) => (
+                      <li key={item} className="flex gap-1.5"><X className="mt-0.5 size-3 shrink-0 text-critical" aria-hidden />{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </CardBody>
+        </Card>
+
         <Card>
           <CardHeader title="Location preferences" description="Used as the starting view on every page" />
           <CardBody className="grid gap-4 sm:grid-cols-2">

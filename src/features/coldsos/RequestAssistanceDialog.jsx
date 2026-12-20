@@ -7,12 +7,16 @@ import { PLACES, getPlace } from '@/data/places';
 import { ASSISTANCE_CATEGORIES, URGENCY } from '@/data/coldsos';
 import { createAssistanceRequest } from '@/services/api';
 import { useAppState } from '@/state/AppState';
+import { useAuth } from '@/state/Auth';
 
 const EMPTY = { name: '', placeId: '', category: 'blankets', people: '1', urgency: 'high', description: '' };
 
 export function RequestAssistanceDialog({ open, onOpenChange }) {
   const { dispatch, toast } = useAppState();
-  const [form, setForm] = useState(EMPTY);
+  const { user } = useAuth();
+  // Filled with the signed-in name; it can be changed when asking for someone else.
+  const blank = { ...EMPTY, name: user.name };
+  const [form, setForm] = useState(blank);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
@@ -35,6 +39,7 @@ export function RequestAssistanceDialog({ open, onOpenChange }) {
     try {
       const request = await createAssistanceRequest({
         name: form.name.trim(),
+        createdBy: user.id,
         category: form.category,
         people: Number(form.people),
         urgency: form.urgency,
@@ -48,7 +53,7 @@ export function RequestAssistanceDialog({ open, onOpenChange }) {
       });
       dispatch({ type: 'requestAdd', request });
       toast('Request sent', 'Nearby volunteers can now see and accept it.');
-      setForm(EMPTY);
+      setForm(blank);
       onOpenChange(false);
     } catch (err) {
       toast('Request not sent', `${err.message}. Check your connection and try again.`, 'error');

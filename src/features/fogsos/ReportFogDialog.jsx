@@ -7,11 +7,13 @@ import { PLACES, getPlace } from '@/data/places';
 import { FOG_INTENSITY } from '@/lib/weather';
 import { submitCommunityReport } from '@/services/api';
 import { useAppState } from '@/state/AppState';
+import { useAuth } from '@/state/Auth';
 
 const EMPTY = { placeId: '', intensity: 'thick', visibility: '120', description: '' };
 
 export function ReportFogDialog({ open, onOpenChange }) {
   const { dispatch, toast } = useAppState();
+  const { user } = useAuth();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -35,6 +37,8 @@ export function ReportFogDialog({ open, onOpenChange }) {
     try {
       const report = await submitCommunityReport({
         category: 'fog',
+        reporter: user.name,
+        reporterId: user.id,
         placeId: place.id,
         location: place.name,
         area: place.area,

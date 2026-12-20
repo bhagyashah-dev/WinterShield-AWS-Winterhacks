@@ -203,12 +203,12 @@ export async function fetchAgriWeather(regionId, bounds) {
 }
 
 export async function submitCommunityReport(input) {
-  if (API_URL) return http('/reports', { method: 'POST', body: { ...input, reporter: 'Community member' } });
+  if (API_URL) return http('/reports', { method: 'POST', body: { ...input, reporter: input.reporter ?? 'Community member' } });
   await wait(500);
   return {
     ...input,
     id: newId('cr'),
-    reporter: 'You',
+    reporter: input.reporter ?? 'Community member',
     createdAt: new Date().toISOString(),
     verification: 'unverified',
     confirmations: 0,
@@ -217,6 +217,16 @@ export async function submitCommunityReport(input) {
 
 export async function confirmCommunityReport(id) {
   if (API_URL) return http(`/reports/${id}/confirm`, { method: 'POST' });
+  await wait(200);
+  return { id };
+}
+
+/** Control room verification: counts as the confirmations still missing. */
+export async function verifyCommunityReport(id, missing) {
+  if (API_URL) {
+    for (let i = 0; i < missing; i += 1) await http(`/reports/${id}/confirm`, { method: 'POST' });
+    return { id };
+  }
   await wait(200);
   return { id };
 }
