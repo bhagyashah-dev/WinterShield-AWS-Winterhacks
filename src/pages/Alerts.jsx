@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BellOff, CheckCheck, MapPin, Search } from 'lucide-react';
 import { useAppState } from '@/state/AppState';
-import { inRegion } from '@/data/regions';
 import { CATEGORY_META } from '@/lib/categories';
 import { SEVERITY_META, severityRank } from '@/lib/severity';
 import { formatDateTime, timeAgo } from '@/lib/format';
@@ -25,7 +24,7 @@ const FILTERS = [
 ];
 
 export default function Alerts() {
-  const { state, dispatch } = useAppState();
+  const { state, dispatch, inArea } = useAppState();
   const [params] = useSearchParams();
   const [category, setCategory] = useState('all');
   const [sort, setSort] = useState('newest');
@@ -42,7 +41,7 @@ export default function Alerts() {
     document.getElementById(`alert-${focus}`)?.scrollIntoView({ block: 'center' });
   }, [focus, state.loading, dispatch]);
 
-  const regional = state.alerts.filter((a) => inRegion(a, state.region));
+  const regional = state.alerts.filter((a) => inArea(a));
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return regional

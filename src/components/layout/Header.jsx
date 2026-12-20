@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, LogOut, Search } from 'lucide-react';
 import { PAGE_TITLES } from './nav';
 import { LogoMark } from './Logo';
-import { RegionSelect } from './RegionSelect';
+import { LocationPicker } from './LocationPicker';
 import { useAppState } from '@/state/AppState';
 import { DATA_MODE } from '@/services/api';
 import { useAuth } from '@/state/Auth';
@@ -17,8 +17,7 @@ export function Header() {
   const initials = user.name.split(' ').map((n) => n[0]).join('').slice(0, 2);
   const [query, setQuery] = useState('');
   const unread = state.alerts.filter((a) => !a.read).length;
-  const liveWeather = state.location?.source === 'browser' && state.locationStatus === 'ready';
-  const dataLabel = DATA_MODE === 'api' ? 'API connected' : liveWeather ? 'Live weather' : 'Demo data';
+  const dataLabel = DATA_MODE === 'api' ? 'API connected' : 'Live weather';
 
   const onSignOut = () => {
     signOut();
@@ -36,7 +35,7 @@ export function Header() {
       <h1 className="text-lg font-medium">{PAGE_TITLES[pathname] ?? 'WinterShield'}</h1>
 
       <div className="ml-auto flex items-center gap-2">
-        <RegionSelect className="hidden w-48 md:block" id="header-region" />
+        <LocationPicker className="hidden w-60 md:block" />
 
         <form onSubmit={onSearch} role="search" className="relative hidden lg:block">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-3" />
@@ -56,13 +55,11 @@ export function Header() {
           className="hidden h-9 items-center gap-2 rounded-md border border-line px-3 text-xs text-fg-2 xl:inline-flex"
           title={
             DATA_MODE === 'api'
-              ? 'Reports, alerts and requests come from the WinterShield API. Weather and AQI use Open-Meteo/CAMS.'
-              : liveWeather
-                ? 'Weather and AQI are live model data. Alerts, requests and hazards use demonstration data.'
-                : 'All screens use demonstration data. No live sensors are connected.'
+              ? 'Reports, alerts and requests come from the WinterShield API. Weather and air quality are live from Open-Meteo and CAMS.'
+              : 'Weather and air quality are live from Open-Meteo and CAMS. Hazards, alerts and requests are demonstration data.'
           }
         >
-          <span className={`size-1.5 rounded-full ${DATA_MODE === 'api' || liveWeather ? 'bg-success' : 'bg-warning'}`} />
+          <span className="size-1.5 rounded-full bg-success" />
           {dataLabel}
         </span>
 

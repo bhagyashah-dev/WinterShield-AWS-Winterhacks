@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
 import { fetchBootstrap } from '@/services/api';
-import { DEFAULT_REGION_ID, getRegion } from '@/data/regions';
+import { DEFAULT_REGION_ID, getRegion, inRegion, regionFor } from '@/data/regions';
+import { distanceKm } from '@/lib/ngos';
+import { reverseGeocode } from '@/services/places';
 import { VERIFY_THRESHOLD } from '@/data/reports';
 import { buildBounds } from '@/lib/location';
 
@@ -9,11 +11,26 @@ const AppStateContext = createContext(null);
 const URGENCY_SEVERITY = { critical: 'critical', high: 'warning', moderate: 'advisory' };
 const INTENSITY_SEVERITY = { dense: 'critical', thick: 'warning', moderate: 'advisory', light: 'normal' };
 
+/**
+ * The location every page follows. `source` is 'region' (one of the monitored
+ * regions), 'search' (a place picked from search) or 'live' (the device's GPS).
+ */
+function regionLocation(regionId) {
+  const region = getRegion(regionId);
+  const [latitude, longitude] = region.center;
+  return { source: 'region', name: region.name, area: region.description, latitude, longitude, bounds: buildBounds(latitude, longitude) };
+}
+
+export function isPointLocation(location) {
+  return location?.source === 'search' || location?.source === 'live';
+}
+
 const initial = {
   loading: true,
   region: DEFAULT_REGION_ID,
-  location: null,
-  locationStatus: 'requesting',
+  location: regionLocation(DEFAULT_REGION_ID),
+  // idle | locating | live | denied | unsupported
+  locationStatus: 'idle',
   hazards: [],
   alerts: [],
   reports: [],
@@ -37,9 +54,19 @@ function reducer(state, action) {
     case 'loaded':
       return { ...state, ...action.data, loading: false };
     case 'region':
-      return { ...state, region: action.region };
-    case 'location':
-      return { ...state, location: action.location, locationStatus: action.locationStatus };
+      return { ...state, region: action.region, location: regionLocation(action.region), locationStatus: 'idle' };
+    case 'place': {
+      const { latitude, longitude } = action.place;
+      const radius = Number(state.settings.radius) || 25;
+      return {
+        ...state,
+        region: regionFor(latitude, longitude) === 'other' ? 'all' : regionFor(latitude, longitude),
+        location: { ...action.place, source: action.source, bounds: buildBounds(latitude, longitude, radius) },
+        locationStatus: action.source === 'live' ? 'live' : 'idle',
+      };
+    }
+    case 'locationStatus':
+      return { ...state, locationStatus: action.status };
     case 'alertRead':
       return { ...state, alerts: state.alerts.map((a) => (a.id === action.id ? { ...a, read: true } : a)) };
     case 'alertsAllRead':
@@ -106,36 +133,6 @@ export function AppStateProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const fallbackLocation = (status) => {
-      const [latitude, longitude] = getRegion(DEFAULT_REGION_ID).center;
-      dispatch({
-        type: 'location',
-        location: { latitude, longitude, bounds: buildBounds(latitude, longitude), source: 'fallback' },
-        locationStatus: status,
-      });
-    };
-
-    if (!navigator.geolocation) {
-      fallbackLocation('unsupported');
-    } else {
-      navigator.geolocation.getCurrentPosition(
-        ({ coords }) => {
-          dispatch({
-            type: 'location',
-            location: {
-              latitude: coords.latitude,
-              longitude: coords.longitude,
-              bounds: buildBounds(coords.latitude, coords.longitude),
-              source: 'browser',
-            },
-            locationStatus: 'ready',
-          });
-        },
-        () => fallbackLocation('denied'),
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 },
-      );
-    }
-
     fetchBootstrap()
       .then((data) => dispatch({ type: 'loaded', data }))
       .catch((err) => {
@@ -143,6 +140,64 @@ export function AppStateProvider({ children }) {
         toast('Could not load data', `${err.message}. Check that the API is deployed and VITE_API_URL is correct.`, 'error');
       });
   }, [toast]);
+
+  // ---------- Location ----------
+  const watchId = useRef(null);
+  const lastFix = useRef(null);
+
+  const stopLive = useCallback(() => {
+    if (watchId.current != null) navigator.geolocation.clearWatch(watchId.current);
+    watchId.current = null;
+    lastFix.current = null;
+  }, []);
+
+  const selectRegion = useCallback((regionId) => {
+    stopLive();
+    dispatch({ type: 'region', region: regionId });
+  }, [stopLive]);
+
+  const selectPlace = useCallback((place) => {
+    stopLive();
+    dispatch({ type: 'place', place, source: 'search' });
+  }, [stopLive]);
+
+  /** Follow the device's position. Updates when it moves more than 1 km. */
+  const startLiveLocation = useCallback(() => {
+    if (!navigator.geolocation) {
+      dispatch({ type: 'locationStatus', status: 'unsupported' });
+      return;
+    }
+    stopLive();
+    dispatch({ type: 'locationStatus', status: 'locating' });
+    watchId.current = navigator.geolocation.watchPosition(
+      async ({ coords }) => {
+        const { latitude, longitude, accuracy } = coords;
+        const prev = lastFix.current;
+        if (prev && distanceKm(prev.latitude, prev.longitude, latitude, longitude) < 1) return;
+        lastFix.current = { latitude, longitude };
+        const named = await reverseGeocode(latitude, longitude);
+        if (lastFix.current?.latitude !== latitude) return; // a newer fix or a different choice won
+        dispatch({
+          type: 'place',
+          source: 'live',
+          place: { id: 'live', ...named, latitude, longitude, accuracy, region: regionFor(latitude, longitude) },
+        });
+      },
+      () => {
+        stopLive();
+        dispatch({ type: 'locationStatus', status: 'denied' });
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  }, [stopLive]);
+
+  // Pick up live location straight away if the browser already allows it.
+  useEffect(() => {
+    navigator.permissions?.query({ name: 'geolocation' })
+      .then((status) => { if (status.state === 'granted') startLiveLocation(); })
+      .catch(() => {});
+    return stopLive;
+  }, [startLiveLocation, stopLive]);
 
   /** Everything that can appear on the map, in one shape. */
   const mapItems = useMemo(() => {
@@ -191,7 +246,26 @@ export function AppStateProvider({ children }) {
     return [...state.hazards.map((h) => ({ ...h, kind: 'sensor' })), ...reports, ...requests];
   }, [state.hazards, state.reports, state.requests]);
 
-  const value = useMemo(() => ({ state, dispatch, toast, mapItems }), [state, toast, mapItems]);
+  /**
+   * Whether an item belongs to the chosen location: inside the region, or within
+   * the alert radius (Settings) of a searched or live place. Alerts use their hazard's position.
+   */
+  const inArea = useMemo(() => {
+    const { location, region, settings } = state;
+    if (!isPointLocation(location)) return (item) => inRegion(item, region);
+    const radius = Number(settings.radius) || 25;
+    const byId = new Map(mapItems.map((i) => [i.id, i]));
+    return (item) => {
+      const point = Number.isFinite(item.lat) ? item : byId.get(item.hazardId);
+      if (!point || !Number.isFinite(point.lat)) return false;
+      return distanceKm(location.latitude, location.longitude, point.lat, point.lng) <= radius;
+    };
+  }, [state, mapItems]);
+
+  const value = useMemo(
+    () => ({ state, dispatch, toast, mapItems, inArea, selectRegion, selectPlace, startLiveLocation }),
+    [state, toast, mapItems, inArea, selectRegion, selectPlace, startLiveLocation],
+  );
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }
 

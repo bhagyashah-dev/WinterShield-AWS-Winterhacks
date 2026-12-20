@@ -4,7 +4,6 @@ import { useAppState } from '@/state/AppState';
 import { useRegionSnapshot } from '@/hooks/useRegionSnapshot';
 import { useAsync } from '@/hooks/useAsync';
 import { fetchAqiHistory } from '@/services/api';
-import { inRegion } from '@/data/regions';
 import { aqiBand, HEALTH_GUIDANCE, PM_STANDARD } from '@/lib/aqi';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/misc';
@@ -34,7 +33,7 @@ function PmReading({ label, value, limit }) {
 }
 
 export default function AirGuard() {
-  const { state } = useAppState();
+  const { state, inArea } = useAppState();
   const snap = useRegionSnapshot();
   const history = useAsync(
     () => fetchAqiHistory(state.region, state.location?.bounds),
@@ -44,7 +43,7 @@ export default function AirGuard() {
   const c = snap.data?.current;
   const band = c ? aqiBand(c.aqi) : null;
   const guide = band ? HEALTH_GUIDANCE[band.id] : null;
-  const alerts = state.alerts.filter((a) => a.category === 'air' && inRegion(a, state.region));
+  const alerts = state.alerts.filter((a) => a.category === 'air' && inArea(a));
 
   return (
     <>
@@ -52,7 +51,7 @@ export default function AirGuard() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-5">
-          <CardHeader title="Air Quality Index" description="Regional average of demo stations" />
+          <CardHeader title="Air Quality Index" description={snap.data?.liveArea ? `Live around ${state.location.name}, Indian national scale` : 'Regional average of demo stations'} />
           <div className="px-4 pb-4">
             {snap.loading || !c ? (
               <Skeleton className="h-36" />

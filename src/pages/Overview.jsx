@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { CloudFog, Wind, Sprout, LifeBuoy, Thermometer, Droplets, Eye, Plus } from 'lucide-react';
 import { useAppState } from '@/state/AppState';
 import { useRegionSnapshot } from '@/hooks/useRegionSnapshot';
-import { inRegion } from '@/data/regions';
 import { aqiBand, PM_STANDARD } from '@/lib/aqi';
 import { countBySeverity, bySeverityDesc, worstSeverity, SEVERITY_META } from '@/lib/severity';
 import { fogClass } from '@/lib/weather';
@@ -25,20 +24,20 @@ import { HazardMap } from '@/components/map/HazardMap';
 const ACTIVE = (i) => i.severity === 'critical' || i.severity === 'warning';
 
 export default function Overview() {
-  const { state, mapItems } = useAppState();
+  const { state, mapItems, inArea } = useAppState();
   const snap = useRegionSnapshot();
   const [focusId, setFocusId] = useState(null);
   const mapRef = useRef(null);
   const loading = state.loading;
 
-  const local = useMemo(() => mapItems.filter((i) => inRegion(i, state.region)), [mapItems, state.region]);
+  const local = useMemo(() => mapItems.filter((i) => inArea(i)), [mapItems, inArea]);
   const fog = local.filter((i) => i.category === 'fog' && i.kind === 'sensor');
   const agri = local.filter((i) => i.category === 'agri' && i.severity !== 'normal');
-  const requests = state.requests.filter((r) => inRegion(r, state.region));
+  const requests = state.requests.filter((r) => inArea(r));
   const activeReq = requests.filter((r) => r.status !== 'resolved');
   const urgentReq = activeReq.filter((r) => r.urgency === 'critical');
-  const alerts = state.alerts.filter((a) => inRegion(a, state.region)).sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt));
-  const reports = state.reports.filter((r) => inRegion(r, state.region)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const alerts = state.alerts.filter((a) => inArea(a)).sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt));
+  const reports = state.reports.filter((r) => inArea(r)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const affected = local.filter((i) => i.kind === 'sensor' && i.severity !== 'normal').sort(bySeverityDesc).slice(0, 8);
 
   const c = snap.data?.current;
@@ -71,7 +70,7 @@ export default function Overview() {
       />
 
       <Card className="mt-4">
-        <CardHeader title="Current conditions" description={snap.data ? 'Live readings for your selected area' : 'Loading readings'} />
+        <CardHeader title="Current conditions" description={snap.data ? `Live readings around ${state.location.name}` : 'Loading readings'} />
         <div className="grid grid-cols-2 gap-3 px-4 pb-4 sm:grid-cols-4">
           {snap.loading || !c ? (
             Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[94px]" />)

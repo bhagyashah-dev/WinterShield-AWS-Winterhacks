@@ -1,4 +1,4 @@
-import { RegionSelect } from '@/components/layout/RegionSelect';
+import { LocationPicker } from '@/components/layout/LocationPicker';
 
 /** Page title block. Region selector appears here on mobile (it lives in the header on larger screens). */
 export function PageHeader({ title, description, actions, showRegion = true }) {
@@ -9,7 +9,7 @@ export function PageHeader({ title, description, actions, showRegion = true }) {
         {description && <p className="mt-1 text-sm text-fg-2">{description}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {showRegion && <RegionSelect className="w-full sm:w-48 md:hidden" id="page-region" />}
+        {showRegion && <LocationPicker className="w-full sm:w-60 md:hidden" align="left" />}
         {actions}
       </div>
     </div>

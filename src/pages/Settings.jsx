@@ -26,7 +26,12 @@ export default function Settings() {
     setSaving(true);
     const saved = await saveSettings(form);
     dispatch({ type: 'settings', settings: saved });
-    if (saved.defaultRegion !== state.region) dispatch({ type: 'region', region: saved.defaultRegion });
+    if (state.location.source === 'region') {
+      if (saved.defaultRegion !== state.region) dispatch({ type: 'region', region: saved.defaultRegion });
+    } else if (saved.radius !== state.settings.radius) {
+      // Redraw the area around the current place with the new radius.
+      dispatch({ type: 'place', place: state.location, source: state.location.source });
+    }
     toast('Settings saved');
     setSaving(false);
   };

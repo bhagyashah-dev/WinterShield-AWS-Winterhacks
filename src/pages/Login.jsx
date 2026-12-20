@@ -90,9 +90,10 @@ export default function Login() {
       setError(result.error);
       return;
     }
-    // Responders start in the area they cover; everyone else starts on their default location.
-    const region = result.user.region !== 'all' ? result.user.region : state.settings.defaultRegion;
-    dispatch({ type: 'region', region });
+    // Responders start in the area they cover. Others keep a live or searched place,
+    // and otherwise start on their default region.
+    if (result.user.region !== 'all') dispatch({ type: 'region', region: result.user.region });
+    else if (state.location.source === 'region') dispatch({ type: 'region', region: state.settings.defaultRegion });
     toast(`Signed in as ${result.user.name}`, ROLES[result.user.role].label);
     navigate(location.state?.from ?? '/', { replace: true });
   };

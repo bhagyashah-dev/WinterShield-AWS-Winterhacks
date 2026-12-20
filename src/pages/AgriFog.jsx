@@ -5,7 +5,6 @@ import { useAppState } from '@/state/AppState';
 import { useRegionSnapshot } from '@/hooks/useRegionSnapshot';
 import { useAsync } from '@/hooks/useAsync';
 import { fetchAgriWeather } from '@/services/api';
-import { inRegion } from '@/data/regions';
 import { CROPS, RECOMMENDATIONS } from '@/data/agri';
 import { buildAdvisories } from '@/lib/advisories';
 import { dewCondition } from '@/lib/weather';
@@ -23,7 +22,7 @@ import { HazardMap } from '@/components/map/HazardMap';
 import { AdvisoryCard } from '@/features/agrifog/AdvisoryCard';
 
 export default function AgriFog() {
-  const { state } = useAppState();
+  const { state, inArea } = useAppState();
   const [crop, setCrop] = useState('wheat');
   const snap = useRegionSnapshot();
   const weather = useAsync(
@@ -49,7 +48,7 @@ export default function AgriFog() {
     }).sort(bySeverityDesc);
   }, [crop, c, today, spread]);
 
-  const alerts = state.alerts.filter((a) => a.category === 'agri' && inRegion(a, state.region));
+  const alerts = state.alerts.filter((a) => a.category === 'agri' && inArea(a));
   const cropMeta = CROPS.find((x) => x.id === crop);
   const loading = snap.loading || weather.loading;
 

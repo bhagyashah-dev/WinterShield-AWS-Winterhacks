@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, CircleMarker, Rectangle, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Circle, CircleMarker, Rectangle, useMap } from 'react-leaflet';
 import { WifiOff } from 'lucide-react';
 import { hazardIcon } from './markers';
 import { HazardPopup } from './HazardPopup';
 import { MapLegend } from './MapLegend';
 import { Segmented } from '@/components/ui/form';
-import { getRegion, inRegion } from '@/data/regions';
+import { getRegion } from '@/data/regions';
 import { CATEGORY_META, CATEGORY_ORDER } from '@/lib/categories';
 import { severityRank } from '@/lib/severity';
-import { useAppState } from '@/state/AppState';
+import { isPointLocation, useAppState } from '@/state/AppState';
 import { cn } from '@/lib/utils';
 
 // OpenStreetMap standard tiles, darkened in CSS (.ws-tiles-osm) to match the interface.
@@ -84,6 +84,30 @@ function LiveArea({ area }) {
   );
 }
 
+/** The chosen place: a pulsing dot for live location, a pin-style dot for a searched place. */
+function PlaceMarker({ location }) {
+  const live = location.source === 'live';
+  return (
+    <>
+      {live && Number.isFinite(location.accuracy) && location.accuracy < 5000 && (
+        <Circle center={[location.latitude, location.longitude]} radius={location.accuracy} pathOptions={{ color: '#34D399', weight: 1, fillOpacity: 0.08 }} />
+      )}
+      <CircleMarker
+        center={[location.latitude, location.longitude]}
+        radius={8}
+        pathOptions={{ color: '#0B1120', weight: 3, fillColor: live ? '#34D399' : '#38BDF8', fillOpacity: 1 }}
+      >
+        <Popup>
+          <div className="min-w-40 text-xs">
+            <strong>{live ? 'You are here' : location.name}</strong>
+            <p>{live ? `${location.name}, ${location.area}` : location.area}</p>
+          </div>
+        </Popup>
+      </CircleMarker>
+    </>
+  );
+}
+
 function FocusItem({ item, markers }) {
   const map = useMap();
   useEffect(() => {
@@ -100,8 +124,14 @@ function FocusItem({ item, markers }) {
  * `layers` limits which categories can be shown; `defaultLayer` picks the initial filter.
  */
 export function HazardMap({ layers = CATEGORY_ORDER, defaultLayer = 'all', className, focusId, title = 'Hazard map', items: itemsProp, legendOpen = false, liveArea }) {
-  const { state, mapItems } = useAppState();
+  const { state, mapItems, inArea } = useAppState();
   const region = getRegion(state.region);
+  const { location } = state;
+  const pointMode = isPointLocation(location);
+  // Region views show the whole region; a searched or live place shows its alert radius.
+  const area = pointMode ? { bounds: location.bounds, locations: liveArea?.locations ?? [] } : null;
+  const center = pointMode ? [location.latitude, location.longitude] : region.center;
+  const zoom = pointMode ? 10 : region.zoom;
   const [layer, setLayer] = useState(defaultLayer);
   const [tileIndex, setTileIndex] = useState(0);
   const [tilesFailed, setTilesFailed] = useState(false);
@@ -111,13 +141,8 @@ export function HazardMap({ layers = CATEGORY_ORDER, defaultLayer = 'all', class
   const markers = useRef({});
 
   const visibleRegion = useMemo(
-    () => (itemsProp ?? mapItems).filter((i) => {
-      if (!layers.includes(i.category) || !inRegion(i, state.region)) return false;
-      if (!liveArea?.bounds) return true;
-      const { south, west, north, east } = liveArea.bounds;
-      return i.lat >= south && i.lat <= north && i.lng >= west && i.lng <= east;
-    }),
-    [itemsProp, mapItems, layers, state.region, liveArea?.bounds],
+    () => (itemsProp ?? mapItems).filter((i) => layers.includes(i.category) && inArea(i)),
+    [itemsProp, mapItems, layers, inArea],
   );
   const shown = useMemo(
     () =>
@@ -153,7 +178,8 @@ export function HazardMap({ layers = CATEGORY_ORDER, defaultLayer = 'all', class
         <div>
           <h2 className="text-base font-medium">{title}</h2>
           <p className="text-xs text-fg-3">
-            {region.name}, {shown.length} markers. Select a marker for details.
+            {pointMode ? `Within ${Number(state.settings.radius) || 25} km of ${location.name}` : region.name}, {shown.length} markers.
+            {shown.length ? ' Select a marker for details.' : ''}
           </p>
         </div>
         {options.length > 1 && (
@@ -164,7 +190,7 @@ export function HazardMap({ layers = CATEGORY_ORDER, defaultLayer = 'all', class
       </div>
 
       <div className="relative min-h-[320px] flex-1 overflow-hidden rounded-b-xl border-t border-line">
-        <MapContainer center={region.center} zoom={region.zoom} minZoom={4} maxZoom={16} zoomControl className="ws-map absolute inset-0 h-full w-full" attributionControl>
+        <MapContainer center={center} zoom={zoom} minZoom={4} maxZoom={16} zoomControl className="ws-map absolute inset-0 h-full w-full" attributionControl>
           <TileLayer
             key={tile.id}
             url={tile.url}
@@ -173,8 +199,8 @@ export function HazardMap({ layers = CATEGORY_ORDER, defaultLayer = 'all', class
             subdomains="abc"
             eventHandlers={{ tileerror: onTileError, tileload: () => (loaded.current = true) }}
           />
-          <ViewSync center={region.center} zoom={region.zoom} />
-          <LiveArea area={liveArea} />
+          {area ? <LiveArea area={area} /> : <ViewSync center={center} zoom={zoom} />}
+          {pointMode && <PlaceMarker location={location} />}
           <AutoResize />
           <FocusItem item={focusItem} markers={markers} />
           {shown.map((item) => (

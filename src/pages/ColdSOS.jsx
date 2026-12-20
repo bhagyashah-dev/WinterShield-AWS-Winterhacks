@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LifeBuoy, Siren, HandHelping, CircleCheck, Plus, Inbox, Building2, Clock } from 'lucide-react';
 import { useAppState } from '@/state/AppState';
-import { getRegion, inRegion } from '@/data/regions';
 import { ASSISTANCE_CATEGORIES } from '@/data/coldsos';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -26,7 +25,7 @@ function distanceKm([lat1, lng1], [lat2, lng2]) {
 }
 
 export default function ColdSOS() {
-  const { state } = useAppState();
+  const { state, inArea } = useAppState();
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState(params.get('request') === '1');
   const [filter, setFilter] = useState('active');
@@ -35,8 +34,7 @@ export default function ColdSOS() {
     if (params.get('request')) setParams({}, { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const region = getRegion(state.region);
-  const requests = state.requests.filter((r) => inRegion(r, state.region));
+  const requests = state.requests.filter((r) => inArea(r));
   const active = requests.filter((r) => r.status !== 'resolved');
   const urgent = active.filter((r) => r.urgency === 'critical');
   const resolved = requests.filter((r) => r.status === 'resolved');
@@ -48,9 +46,10 @@ export default function ColdSOS() {
     return [...base].sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency]);
   }, [filter, requests, active, resolved]);
 
+  // Help can come from further away than the alert radius, so list the nearest ones.
+  const here = [state.location.latitude, state.location.longitude];
   const ngos = state.ngos
-    .filter((n) => inRegion(n, state.region))
-    .map((n) => ({ ...n, distance: distanceKm(region.center, [n.lat, n.lng]) }))
+    .map((n) => ({ ...n, distance: distanceKm(here, [n.lat, n.lng]) }))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, 12);
 
@@ -107,7 +106,7 @@ export default function ColdSOS() {
             <HazardMap title="Request map" layers={['emergency']} defaultLayer="emergency" />
           </Card>
           <Card className="lg:max-h-[300px] lg:overflow-y-auto">
-            <CardHeader title="Nearby NGOs" description={`Distance from the centre of ${region.name}`} />
+            <CardHeader title="Nearby NGOs" description={`Nearest to ${state.location.name}`} />
             {ngos.length ? (
               <ul className="divide-y divide-line border-t border-line">
                 {ngos.map((n) => (
@@ -137,7 +136,7 @@ export default function ColdSOS() {
           </Card>
         </div>
       </div>
-      <p className="mt-3 text-2xs text-fg-3">Support locations are sourced from OpenStreetMap. Assistance requests remain demonstration data.</p>
+      <p className="mt-3 text-2xs text-fg-3">Shelters and support locations come from OpenStreetMap. Assistance requests are demonstration data.</p>
 
       <RequestAssistanceDialog open={open} onOpenChange={setOpen} />
     </>
