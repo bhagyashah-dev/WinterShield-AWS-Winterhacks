@@ -8,11 +8,18 @@ const port = portIndex >= 0 ? args[portIndex + 1] : /^\d+$/.test(args[0]) ? args
 const backendPort = process.env.BACKEND_PORT ?? '3001';
 
 let backendHealthy = false;
+let frontendHealthy = false;
 try {
   const response = await fetch(`http://localhost:${backendPort}/health`);
   backendHealthy = response.ok;
 } catch {
   backendHealthy = false;
+}
+try {
+  const response = await fetch(`http://localhost:${port}/`);
+  frontendHealthy = response.ok;
+} catch {
+  frontendHealthy = false;
 }
 
 const children = [];
@@ -23,11 +30,15 @@ if (!backendHealthy) {
     env: { ...process.env, PORT: backendPort },
   }));
 }
-children.push(spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '0.0.0.0', '--port', port], {
-  cwd: root,
-  stdio: 'inherit',
-  env: process.env,
-}));
+if (!frontendHealthy) {
+  children.push(spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '0.0.0.0', '--port', port], {
+    cwd: root,
+    stdio: 'inherit',
+    env: process.env,
+  }));
+} else {
+  console.log(`Frontend already running at http://localhost:${port}/`);
+}
 
 let stopping = false;
 function stop() {
