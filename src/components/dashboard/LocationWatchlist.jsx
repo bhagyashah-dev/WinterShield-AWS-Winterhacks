@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MapPin, Plus, Search, Trash2, X } from 'lucide-react';
+import { MapPin, Trash2 } from 'lucide-react';
 import { useAppState } from '@/state/AppState';
 import { useAsync } from '@/hooks/useAsync';
-import { searchPlaces } from '@/services/places';
+import { PlaceSearch } from '@/components/location/PlaceSearch';
 import { fetchLiveWeather } from '@/services/api';
 import { buildBounds } from '@/lib/location';
 import { alertsForBounds } from '@/lib/locationAlerts';
-import { aqiBand } from '@/lib/aqi';
+import { aqiBand, indianAqi } from '@/lib/aqi';
 import { formatVisibility } from '@/lib/format';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/form';
 import { AlertList } from '@/components/dashboard/AlertList';
 import { MetricTile } from '@/components/dashboard/MetricTile';
 import { Skeleton } from '@/components/ui/misc';
@@ -38,7 +37,8 @@ function PlaceConditions({ place }) {
     60 * 60 * 1000,
   );
   const current = live.data?.current;
-  const band = current ? aqiBand(current.aqi) : null;
+  const aqi = current ? indianAqi(current.pm25, current.pm10) ?? current.aqi : null;
+  const band = current ? aqiBand(aqi) : null;
   const visibility = current ? formatVisibility(current.visibility) : null;
 
   if (live.loading) return <Skeleton className="h-24" />;
@@ -48,7 +48,7 @@ function PlaceConditions({ place }) {
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       <MetricTile label="Temperature" value={current.temp} unit="°C" />
       <MetricTile label="Humidity" value={current.humidity} unit="%" />
-      <MetricTile label="AQI" value={current.aqi} status={band.label} />
+      <MetricTile label="AQI" value={aqi} status={band.label} />
       <MetricTile label="Visibility" value={visibility.value} unit={visibility.unit} />
     </div>
   );
@@ -77,9 +77,6 @@ function PlaceCard({ place, alerts, mapItems, onRemove }) {
 
 export function LocationWatchlist() {
   const { state, mapItems } = useAppState();
-  const [query, setQuery] = useState('');
-  const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState([]);
   const [places, setPlaces] = useState(readWatchlist);
   const currentAlerts = useMemo(
     () => alertsForBounds(state.alerts, mapItems, state.location?.bounds),
@@ -89,19 +86,6 @@ export function LocationWatchlist() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(places));
   }, [places]);
-
-  const submitSearch = async (event) => {
-    event.preventDefault();
-    if (query.trim().length < 2) return;
-    setSearching(true);
-    try {
-      setResults(await searchPlaces(query));
-    } catch {
-      setResults([]);
-    } finally {
-      setSearching(false);
-    }
-  };
 
   const addPlace = (result) => {
     const place = {
@@ -118,8 +102,6 @@ export function LocationWatchlist() {
       if (items.length >= MAX_PLACES || items.some((item) => item.id === place.id)) return items;
       return [...items, place];
     });
-    setResults([]);
-    setQuery('');
   };
 
   return (
@@ -129,8 +111,13 @@ export function LocationWatchlist() {
         <div className="rounded-lg border border-line bg-canvas/40 p-3">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="flex items-center gap-2 text-sm font-medium"><MapPin className="size-4 text-primary" />Your current location</p>
-              <p className="mt-1 text-xs text-fg-3">Browser location · 25 km alert boundary · {currentAlerts.length} alerts inside</p>
+              <p className="flex items-center gap-2 text-sm font-medium">
+                <MapPin className="size-4 text-primary" />
+                {state.location.source === 'live' ? `Your live location: ${state.location.name}` : state.location.name}
+              </p>
+              <p className="mt-1 text-xs text-fg-3">
+                {state.location.source === 'region' ? 'Region centre' : state.location.area} · {state.settings.radius} km alert boundary · {currentAlerts.length} alerts inside
+              </p>
             </div>
           </div>
           <div className="mt-3 border-t border-line pt-3">
@@ -138,32 +125,13 @@ export function LocationWatchlist() {
           </div>
         </div>
 
-        <form onSubmit={submitSearch} className="mt-4 flex gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-3" />
-            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search a city or town" className="pl-9" />
-          </div>
-          <Button type="submit" variant="primary" disabled={query.trim().length < 2 || searching || places.length >= MAX_PLACES}>
-            <Plus /> {searching ? 'Searching' : 'Search'}
-          </Button>
-        </form>
-
-        {results.length > 0 && (
-          <div className="mt-2 rounded-lg border border-line bg-card p-2">
-            <div className="flex items-center justify-between px-2 py-1">
-              <p className="text-xs text-fg-3">Search results</p>
-              <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setResults([])} aria-label="Close results"><X className="size-4" /></Button>
-            </div>
-            <ul className="divide-y divide-line">
-              {results.map((result) => (
-                <li key={result.id} className="flex items-center justify-between gap-3 px-2 py-2">
-                  <div className="min-w-0"><p className="truncate text-sm font-medium">{placeLabel(result)}</p><p className="text-xs text-fg-3">{result.latitude.toFixed(3)}, {result.longitude.toFixed(3)}</p></div>
-                  <Button type="button" size="sm" onClick={() => addPlace(result)} disabled={places.length >= MAX_PLACES || places.some((item) => item.id === result.id)}><Plus /> Add</Button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <div className="mt-4">
+          {places.length < MAX_PLACES ? (
+            <PlaceSearch placeholder="Add a city, town or village in India" onSelect={addPlace} />
+          ) : (
+            <p className="text-xs text-fg-3">You are watching {MAX_PLACES} places. Remove one to add another.</p>
+          )}
+        </div>
 
         {places.length > 0 && (
           <div className="mt-4 grid gap-3 lg:grid-cols-2">
