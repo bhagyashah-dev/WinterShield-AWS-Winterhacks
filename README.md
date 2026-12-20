@@ -102,9 +102,9 @@ The frontend reads and writes through one data layer (`src/services/api.js`). We
 | **Amazon DynamoDB** | On-demand tables for hazards, alerts, reports, requests, NGOs and volunteers |
 | **Amazon SNS** | Publishes urgent ColdSOS requests to subscribed phones and email addresses |
 
-### Frontend deployment with AWS Amplify
+### Deployment with AWS Amplify
 
-AWS Amplify Hosting builds and serves the WinterShield frontend. We set it up to build the Vite app from the connected source repository and publish the generated static site:
+AWS Amplify Hosting builds and serves the WinterShield. We set it up to build the Vite app from the connected source repository and publish the generated static site:
 
 1. Amplify checks out the connected repository branch.
 2. It installs the frontend dependencies and runs `npm run build`.
