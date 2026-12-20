@@ -1,27 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
-import { Field, Input, Select, Textarea, Segmented } from '@/components/ui/form';
+import { Field, Input, Textarea, Segmented } from '@/components/ui/form';
+import { PlaceField, placeFromLocation } from '@/components/location/PlaceField';
 import { Button } from '@/components/ui/button';
-import { PLACES, getPlace } from '@/data/places';
 import { FOG_INTENSITY } from '@/lib/weather';
 import { submitCommunityReport } from '@/services/api';
 import { useAppState } from '@/state/AppState';
 import { useAuth } from '@/state/Auth';
 
-const EMPTY = { placeId: '', intensity: 'thick', visibility: '120', description: '' };
+const EMPTY = { place: null, intensity: 'thick', visibility: '120', description: '' };
 
 export function ReportFogDialog({ open, onOpenChange }) {
-  const { dispatch, toast } = useAppState();
+  const { state, dispatch, toast } = useAppState();
   const { user } = useAuth();
-  const [form, setForm] = useState(EMPTY);
+  // Starts on the live or searched place the app is following, if any.
+  const blank = { ...EMPTY, place: placeFromLocation(state.location) };
+  const [form, setForm] = useState(blank);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  // When the form opens, start on the place the app is following if none is chosen yet.
+  useEffect(() => {
+    if (open) setForm((f) => (f.place ? f : { ...f, place: placeFromLocation(state.location) }));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
 
   const validate = () => {
     const e = {};
-    if (!form.placeId) e.placeId = 'Choose the road or place you are reporting.';
+    if (!form.place) e.place = 'Choose the road or place you are reporting.';
     const vis = Number(form.visibility);
     if (!form.visibility || Number.isNaN(vis) || vis < 5 || vis > 2000) e.visibility = 'Enter a visibility between 5 and 2000 metres.';
     if (form.description.trim().length < 10) e.description = 'Describe what you see in at least 10 characters.';
@@ -33,7 +40,9 @@ export function ReportFogDialog({ open, onOpenChange }) {
     ev.preventDefault();
     if (!validate()) return;
     setSaving(true);
-    const place = getPlace(form.placeId);
+    const { place } = form;
+    // Monitored roads get a small offset so the report does not hide the sensor marker.
+    const offset = place.known ? 0.004 : 0;
     try {
       const report = await submitCommunityReport({
         category: 'fog',
@@ -43,15 +52,15 @@ export function ReportFogDialog({ open, onOpenChange }) {
         location: place.name,
         area: place.area,
         region: place.region,
-        lat: place.lat + 0.004,
-        lng: place.lng + 0.004,
+        lat: place.latitude + offset,
+        lng: place.longitude + offset,
         intensity: form.intensity,
         visibility: Math.round(Number(form.visibility)),
         description: form.description.trim(),
       });
       dispatch({ type: 'reportAdd', report });
       toast('Fog report submitted', 'It shows as unverified until 3 people confirm it.');
-      setForm(EMPTY);
+      setForm(blank);
       onOpenChange(false);
     } catch (err) {
       toast('Report not submitted', `${err.message}. Check your connection and try again.`, 'error');
@@ -63,13 +72,8 @@ export function ReportFogDialog({ open, onOpenChange }) {
   return (
     <Modal open={open} onOpenChange={onOpenChange} title="Report fog" description="Tell other road users what you can see right now.">
       <form onSubmit={submit} noValidate className="space-y-4">
-        <Field label="Location" htmlFor="fog-place" error={errors.placeId}>
-          <Select id="fog-place" value={form.placeId} onChange={set('placeId')} aria-invalid={!!errors.placeId}>
-            <option value="">Select a road or place</option>
-            {PLACES.filter((p) => p.road).map((p) => (
-              <option key={p.id} value={p.id}>{p.name}, {p.area}</option>
-            ))}
-          </Select>
+        <Field label="Location" htmlFor="fog-place" error={errors.place}>
+          <PlaceField id="fog-place" value={form.place} onChange={set('place')} invalid={!!errors.place} />
         </Field>
         <Field label="Fog intensity" htmlFor="fog-intensity">
           <Segmented
