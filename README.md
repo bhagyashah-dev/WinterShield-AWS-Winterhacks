@@ -4,7 +4,7 @@
 
 # WinterShield
 
-**Winter hazard intelligence and emergency response, on one mapp.**
+**Winter hazard intelligence and emergency response, on one map.**
 
 Fog alerts for drivers, crop advisories for farmers, air quality guidance for everyone, and a fast way to get blankets, food and shelter to people out in the cold.
 
