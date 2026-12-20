@@ -113,12 +113,14 @@ export default function Login() {
             <h1 className="text-xl font-medium">Sign in</h1>
             <p className="mt-1 text-sm text-fg-2">What you can do depends on your role.</p>
 
-            <form onSubmit={submit} className="mt-5 space-y-4" noValidate>
+            <form onSubmit={submit} className="mt-5 space-y-4" noValidate autoComplete="off">
               <Field label="Email" htmlFor="login-email">
                 <Input
                   id="login-email"
                   type="email"
-                  autoComplete="username"
+                  autoComplete="off"
+                  data-1p-ignore
+                  data-lpignore="true"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   aria-invalid={Boolean(error)}
@@ -128,8 +130,15 @@ export default function Login() {
                 <div className="relative">
                   <Input
                     id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
+                    // Demo passwords are printed on this page, so this is a text field masked
+                    // with CSS. A real password field makes Chrome offer to save these shared
+                    // passwords and warn that they appear in data breaches.
+                    type="text"
+                    autoComplete="off"
+                    spellCheck={false}
+                    data-1p-ignore
+                    data-lpignore="true"
+                    style={showPassword ? undefined : { WebkitTextSecurity: 'disc' }}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     aria-invalid={Boolean(error)}
