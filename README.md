@@ -8,9 +8,9 @@
 
 Fog alerts for drivers, crop advisories for farmers, air quality guidance for everyone, and a fast way to get blankets, food and shelter to people out in the cold.
 
-**[Open the live app](https://wintershield-aws-winterhacks-xvs48z.amplify.app/)**
+**[Open the deployed web app](https://wintershield-aws-winterhacks-xvs48z.amplify.app/fogsos)**
 
-[![Live on AWS Amplify](https://img.shields.io/badge/Live-AWS%20Amplify-FF9900?logo=awsamplify&logoColor=white)](https://wintershield-aws-winterhacks-xvs48z.amplify.app/)
+[![Live on AWS Amplify](https://img.shields.io/badge/Live-AWS%20Amplify-FF9900?logo=awsamplify&logoColor=white)](https://wintershield-aws-winterhacks-xvs48z.amplify.app/fogsos)
 [![Winter Hacks 2026](https://img.shields.io/badge/WeMakeDevs-Winter%20Hacks%202026-38BDF8)](https://www.wemakedevs.org/aws/winter)
 [![Built on AWS](https://img.shields.io/badge/Built%20on-AWS-FF9900?logo=amazonwebservices&logoColor=white)](#how-we-use-aws)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -95,12 +95,23 @@ The frontend reads and writes through one data layer (`src/services/api.js`). We
 
 | Service | Role in WinterShield |
 | --- | --- |
-| **AWS Amplify Hosting** | Builds and hosts the live frontend |
+| **AWS Amplify Hosting** | Builds, deploys and serves the live frontend over HTTPS |
 | **AWS SAM** | Infrastructure as code for the backend (`backend/template.yaml`) |
 | **Amazon API Gateway** | HTTP API with CORS for the dashboard |
 | **AWS Lambda** | Seven functions: live weather and air quality, place search, dashboard data, create and confirm reports, create and update ColdSOS requests |
 | **Amazon DynamoDB** | On-demand tables for hazards, alerts, reports, requests, NGOs and volunteers |
 | **Amazon SNS** | Publishes urgent ColdSOS requests to subscribed phones and email addresses |
+
+### Frontend deployment with AWS Amplify
+
+AWS Amplify Hosting builds and serves the WinterShield frontend. We set it up to build the Vite app from the connected source repository and publish the generated static site:
+
+1. Amplify checks out the connected repository branch.
+2. It installs the frontend dependencies and runs `npm run build`.
+3. It publishes the generated `dist/` directory and serves the site over HTTPS on the Amplify domain.
+4. Commits pushed to the connected branch can start a new build and update the hosted app.
+
+**Live deployment:** [wintershield-aws-winterhacks-xvs48z.amplify.app/fogsos](https://wintershield-aws-winterhacks-xvs48z.amplify.app/fogsos)
 
 See [`backend/README.md`](backend/README.md) for deploy steps and the API reference.
 
