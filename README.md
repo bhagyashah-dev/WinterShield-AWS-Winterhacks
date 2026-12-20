@@ -178,3 +178,5 @@ Readings, requests and organisations in demo mode are simulated for demonstratio
 | --- | --- |
 | Shlok Shah | [@shlokstack](https://github.com/shlokstack) |
 | Bhagya Shah | [@bhagyashah-dev](https://github.com/bhagyashah-dev) |
+| Yug Shah | [@yugshah123456](https://github.com/yugshah123456) |
+| Arya Shah | [@aryashah27-laggg](https://github.com/aryashah27-laggg) |
